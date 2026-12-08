@@ -14,6 +14,12 @@ using System.Security.Claims;
 using Coravel;
 using SarfiyumAPI.Service.Jobs;
 
+// PostgreSQL: DateTime'lar SQL Server'daki datetime2 gibi "timestamp without time zone"
+// olarak saklanır ve Kind'a bakılmaz. Kapalı olsaydı Npgsql, Kind'ı Utc olmayan her
+// DateTime'ı timestamptz kolonuna yazarken hata verirdi (kodda DateTime.Now/Unspecified var).
+// Bkz. AppDbContext'teki statik kurucu: EF araçları (dotnet ef) için de aynı ayar.
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ==================================================================
@@ -57,7 +63,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
 // ==================================================================
 // 2. IDENTITY & AUTHENTICATION

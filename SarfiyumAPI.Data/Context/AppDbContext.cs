@@ -13,6 +13,14 @@ namespace SarfiyumAPI.Data.Context
         /// <summary>Seed ile oluşturulan SuperAdmin kullanıcısının sabit Id'si.</summary>
         public const string SeedAdminUserId = "9245fe4a-d402-451c-b9ed-9c1a04247482";
 
+        static AppDbContext()
+        {
+            // DateTime → "timestamp without time zone" (SQL Server datetime2 ile aynı anlam).
+            // Program.cs'te de açılıyor; burada da açılması, context'i Program.cs dışından
+            // kuran her yolun (araçlar, testler) aynı davranışı almasını garanti eder.
+            AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+        }
+
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         public DbSet<Tenant> Tenants { get; set; }
@@ -39,6 +47,13 @@ namespace SarfiyumAPI.Data.Context
         // public DbSet<SymbolCategory> SymbolCategories { get; set; } 
         // public DbSet<Symbol> Symbols { get; set; }
         // public DbSet<TenantMultiplier> TenantMultipliers { get; set; }
+
+        /// <summary>Bir metinden her zaman aynı GUID'i üretir (seed verisinin sabit kalması için).</summary>
+        private static string SeedGuid(string key)
+        {
+            var hash = System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(key));
+            return new Guid(hash).ToString();
+        }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -117,6 +132,9 @@ namespace SarfiyumAPI.Data.Context
 
             const string ADMIN_ROLE_ID = "341743f0-asd2-42de-afbf-59kmkkmk72cf6";
             const string USER_ROLE_ID = "80f83660-321f-43f1-abc4-325256252256";
+            // Mobil müşteri hesapları (ViewerAccountService) bu role atanır. Eskiden yalnızca elle
+            // (rol yönetimi ekranından) oluşturuluyordu; boş kurulan bir DB'de yoksa müşteri hesabı açılamaz.
+            const string VIEWER_ROLE_ID = "5b0f3c2e-8d4a-4f6b-9a1e-7c2d9e4f1a60";
             const string ADMIN_USER_ID = SeedAdminUserId;
             // Admin seed'i SABİT değerlerle yazılır (model snapshot'taki değerlerin aynısı).
             // Eskiden şifre burada düz metin olarak hash'leniyordu; tuz ve stamp'ler her derlemede
@@ -130,7 +148,8 @@ namespace SarfiyumAPI.Data.Context
             // Rolleri Ekle
             builder.Entity<IdentityRole>().HasData(
                 new IdentityRole { Id = ADMIN_ROLE_ID, Name = "Admin", NormalizedName = "ADMIN" },
-                new IdentityRole { Id = USER_ROLE_ID, Name = "User", NormalizedName = "USER" }
+                new IdentityRole { Id = USER_ROLE_ID, Name = "User", NormalizedName = "USER" },
+                new IdentityRole { Id = VIEWER_ROLE_ID, Name = "Viewer", NormalizedName = "VIEWER", ConcurrencyStamp = "c6a1d7e2-3b4f-4a5c-8d9e-0f1a2b3c4d5e" }
             );
 
             // Admin Kullanıcısını Oluştur
@@ -163,7 +182,7 @@ namespace SarfiyumAPI.Data.Context
 
 
 
-            builder.Entity<SystemCatalog>().HasData(
+            var catalogSeed = new[] {
 
              // --- 1. ANA MADENLER (12 Adet) ---
              new SystemCatalog { SourceKey = "ALTIN", Name = "Has Altın" },
@@ -246,7 +265,17 @@ namespace SarfiyumAPI.Data.Context
              new SystemCatalog { SourceKey = "FARKEUR", Name = "Fark Euro" },
              new SystemCatalog { SourceKey = "FARK", Name = "Fark Altın" },
              new SystemCatalog { SourceKey = "VADE FARK", Name = "Vade Farkı" }
-             );
+             };
+
+            // Seed DETERMİNİSTİK olmalı: EntityBase Id'yi Guid.NewGuid(), CreatedAt'i UtcNow ile
+            // doldurduğu için eskiden her migration 66 katalog satırını silip yeniden ekliyordu (M18).
+            // Id SourceKey'den türetilir (aynı anahtar → her zaman aynı Id), tarih sabittir.
+            foreach (var c in catalogSeed)
+            {
+                c.Id = SeedGuid("SystemCatalog:" + c.SourceKey);
+                c.CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, DateTimeKind.Unspecified);
+            }
+            builder.Entity<SystemCatalog>().HasData(catalogSeed);
 
         }
     }

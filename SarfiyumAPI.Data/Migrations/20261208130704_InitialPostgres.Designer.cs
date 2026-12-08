@@ -2,9 +2,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using SarfiyumAPI.Data.Context;
 
 #nullable disable
@@ -12,8 +12,8 @@ using SarfiyumAPI.Data.Context;
 namespace SarfiyumAPI.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260815021546_publicfeedsettings")]
-    partial class publicfeedsettings
+    [Migration("20261208130704_InitialPostgres")]
+    partial class InitialPostgres
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,33 +21,32 @@ namespace SarfiyumAPI.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "8.0.21")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("NormalizedName")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedName")
                         .IsUnique()
-                        .HasDatabaseName("RoleNameIndex")
-                        .HasFilter("[NormalizedName] IS NOT NULL");
+                        .HasDatabaseName("RoleNameIndex");
 
                     b.ToTable("AspNetRoles", (string)null);
 
@@ -63,6 +62,13 @@ namespace SarfiyumAPI.Data.Migrations
                             Id = "80f83660-321f-43f1-abc4-325256252256",
                             Name = "User",
                             NormalizedName = "USER"
+                        },
+                        new
+                        {
+                            Id = "5b0f3c2e-8d4a-4f6b-9a1e-7c2d9e4f1a60",
+                            ConcurrencyStamp = "c6a1d7e2-3b4f-4a5c-8d9e-0f1a2b3c4d5e",
+                            Name = "Viewer",
+                            NormalizedName = "VIEWER"
                         });
                 });
 
@@ -70,19 +76,19 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("RoleId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -95,19 +101,19 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ClaimType")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ClaimValue")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -119,17 +125,17 @@ namespace SarfiyumAPI.Data.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
                     b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ProviderKey")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ProviderDisplayName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
@@ -141,10 +147,10 @@ namespace SarfiyumAPI.Data.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<string>", b =>
                 {
                     b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("RoleId")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.HasKey("UserId", "RoleId");
 
@@ -163,16 +169,16 @@ namespace SarfiyumAPI.Data.Migrations
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
                     b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("LoginProvider")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Value")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
@@ -183,66 +189,66 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("SmtpDisplayName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("SmtpEmail")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("SmtpEnableSsl")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("SmtpHost")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("SmtpPassword")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<int>("SmtpPort")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -252,64 +258,64 @@ namespace SarfiyumAPI.Data.Migrations
             modelBuilder.Entity("SarfiyumAPI.Core.Entities.AppUser", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.Property<int>("AccessFailedCount")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("FullName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("datetimeoffset");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("PasswordHash")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("PhoneNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("SecurityStamp")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("TenantId")
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
 
@@ -318,8 +324,7 @@ namespace SarfiyumAPI.Data.Migrations
 
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
-                        .HasDatabaseName("UserNameIndex")
-                        .HasFilter("[NormalizedUserName] IS NOT NULL");
+                        .HasDatabaseName("UserNameIndex");
 
                     b.HasIndex("TenantId");
 
@@ -350,54 +355,54 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("SourceKey")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("Id");
 
@@ -406,8 +411,8 @@ namespace SarfiyumAPI.Data.Migrations
                     b.HasData(
                         new
                         {
-                            Id = "9d65b63b-802e-432b-b3b1-e821b439b736",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9620),
+                            Id = "b79e43a6-08ba-75af-4eca-80e6debe57db",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Has Altın",
@@ -415,8 +420,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "b27c0fcf-fcef-4488-bbd3-0dde2fbc5212",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9630),
+                            Id = "34985827-91e6-e72b-067b-5c6e3bf5da4e",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Gümüş (TL)",
@@ -424,8 +429,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "71936f14-bb52-4785-a4ec-701ef9a9d962",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9632),
+                            Id = "585bcc3d-2995-4320-d8e0-0bdd195ab56c",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Gümüş (USD)",
@@ -433,8 +438,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "812fe7ba-d7e6-45be-b517-47d6d9be1315",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9642),
+                            Id = "d1c87a74-5010-f21e-6343-9dce5373b0da",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Külçe Altın",
@@ -442,8 +447,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "2f2146dd-527e-4450-9dac-53c7cb861528",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9644),
+                            Id = "0ed12e17-a223-9c48-c422-585a7e1ec5f0",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Altın",
@@ -451,8 +456,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "9b0c5d9a-100f-4ee0-bba8-e534c10a04ac",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9646),
+                            Id = "e84a3554-e40c-490e-4c4c-48b1e7130a77",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Gümüş",
@@ -460,8 +465,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "9ce23a95-1e57-4ab1-a637-f4cf20e50274",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9647),
+                            Id = "dc12094a-410e-dea3-0405-e3ad2ba5d9c7",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Altın / Gümüş Rasyosu",
@@ -469,8 +474,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "114ee66b-6f81-4ec9-b43a-b0fc2b1a66d5",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9648),
+                            Id = "9ab4f19b-5270-09c8-2349-09719d768926",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Altın (Euro)",
@@ -478,8 +483,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "45911a92-ba7f-418c-9754-359c7ed537b2",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9650),
+                            Id = "5ff278a9-7d3e-d5c3-5923-ebd6c7daf3db",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Platin",
@@ -487,8 +492,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "42e8565f-c670-4b03-be1d-6806d88301bb",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9652),
+                            Id = "07edd5e2-9ac9-e0a0-3e81-e22a6e33e1f3",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Paladyum",
@@ -496,8 +501,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "27fc6c08-a4b4-4c9f-90c5-260a29db2a00",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9653),
+                            Id = "11564d42-5e75-0f3a-1c96-c55db16ce9a4",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Platin (TL)",
@@ -505,8 +510,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "ead66cc0-9385-447b-a232-f07dc5f75c31",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9657),
+                            Id = "ec21dc31-b233-f42b-d360-9fa0c55a3aec",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Paladyum (TL)",
@@ -514,8 +519,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "8de81025-0001-4770-a408-445c48f42cfb",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9832),
+                            Id = "4bf9c1ce-6749-60f8-e918-e049ce1319e8",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "22 Ayar Gram",
@@ -523,8 +528,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "4b651f73-b8d1-4f06-aaf5-49baa4247e49",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9834),
+                            Id = "0e793a8e-9e72-36b9-e877-6a03ba89336f",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "14 Ayar Gram",
@@ -532,8 +537,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "18358ed3-359a-4280-93c8-fe4ca656f331",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9836),
+                            Id = "9dcae72c-c44e-e8ad-2dce-a39e0c96c739",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "5 Gram Altın",
@@ -541,8 +546,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "43c28803-ab60-494c-97f0-410b39d14620",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9837),
+                            Id = "b91e7dbe-4c2f-a61b-29c5-28e740c35df6",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "10 Gram Altın",
@@ -550,8 +555,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "cde7372c-c54a-411d-a6a8-0f17a86f7ded",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9838),
+                            Id = "d1992c47-7167-5346-6f76-5b708d2d6e6d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "20 Gram Altın",
@@ -559,8 +564,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "6d85bf28-e740-4b95-bd02-be1806a1b4e5",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9840),
+                            Id = "1975467f-d737-2031-5194-25450fa363b1",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "50 Gram Altın",
@@ -568,8 +573,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "e2c324c0-a565-44c8-acd5-9ca84431bbcc",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9842),
+                            Id = "7af87eed-ebd0-0811-35e6-10ed471bd709",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "100 Gram Altın",
@@ -577,8 +582,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "dec163b3-0e27-411b-8972-a899075dbbb7",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9844),
+                            Id = "895e280f-0616-fba0-9a2c-274d0be39c6d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / TL",
@@ -586,8 +591,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "59f5fe5f-bd8b-4111-abe1-1a6b23bf82c4",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9846),
+                            Id = "ba68bd80-e901-bf55-208e-5dafc403ae9d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Euro / TL",
@@ -595,8 +600,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "1ee280d8-7d2b-46ee-a2db-9e44d10dc194",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9847),
+                            Id = "f8afd6a0-1e0a-bb32-aa2f-0d4a3204dd25",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Sterlin / TL",
@@ -604,8 +609,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "780e271f-f19a-4ac1-b9a0-ad604fc837f6",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9848),
+                            Id = "353e7b20-d47a-ece0-9466-e910d3c2342f",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "İsviçre Frangı",
@@ -613,8 +618,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "9428222d-0713-4c5e-974d-c6843c96893a",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9850),
+                            Id = "2e7c72b7-c104-770c-a02d-c7a7bd8ada9e",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Avustralya Doları",
@@ -622,8 +627,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "bceca9f5-947c-4f8a-9a05-4519cd1cc836",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9851),
+                            Id = "62df1b46-d114-0888-0edd-cc5be6eafd7e",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Kanada Doları",
@@ -631,8 +636,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "c6718e3f-cbaf-48c5-b79a-d0655328320b",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9853),
+                            Id = "bc9e7703-e2fc-71fc-251e-17477b0ec906",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Suudi Arabistan Riyali",
@@ -640,8 +645,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "ac7de9df-1e73-4ab2-ad23-714e1dc9dbef",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9854),
+                            Id = "fbd600bb-648f-1384-84fd-99f3a41a3146",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Japon Yeni",
@@ -649,8 +654,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "3125ecde-e75d-4e18-9f91-2923770f432d",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9857),
+                            Id = "227c03c7-f095-1ec6-26c5-5780285e3e68",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Norveç Kronu",
@@ -658,8 +663,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "225f20ef-6b26-4a37-8b64-b0bea9bf9e7d",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9858),
+                            Id = "66efda81-a847-5a00-b6e3-962a35265d65",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "İsveç Kronu",
@@ -667,8 +672,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "4004d02c-1a22-4a38-96e7-2063b8680cd2",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9860),
+                            Id = "a2668502-b4da-480f-6468-b15c8b2e95e1",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Danimarka Kronu",
@@ -676,8 +681,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "67f921c5-2437-4d8d-882c-c265e9b3113f",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9861),
+                            Id = "2b29a5c2-15ed-eaa0-dad9-f61f99942032",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Euro / Dolar",
@@ -685,8 +690,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "c3272fac-35df-44ca-a82c-d196a69e73f8",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9862),
+                            Id = "ab2ba654-0e2a-5f6a-a89a-27f53c7a9628",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Sterlin / Dolar",
@@ -694,8 +699,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "5d2b1650-0bb8-4fb6-8b59-bf1871673da0",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9864),
+                            Id = "943dd1af-6cce-dd45-1572-ea87d55799e1",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / İsviçre Frangı",
@@ -703,8 +708,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "717cd3f3-8b55-4a00-b289-0be08a566c5d",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9866),
+                            Id = "ab4a8b40-0212-a0d8-abbc-d58fac3e360f",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Kanada Doları",
@@ -712,8 +717,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "623b86e4-1d6f-4dce-b869-b72e33e6aa68",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9867),
+                            Id = "9a4616ee-8f52-a1bb-493d-4757bacdd1e5",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Avustralya Doları / Dolar",
@@ -721,8 +726,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "5aa2d292-6a74-4d5f-a83d-ebdf4423ae18",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9870),
+                            Id = "9dd3474b-945e-5401-bfa2-f38eb0c424c7",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Suudi Riyali",
@@ -730,8 +735,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "8364c267-612a-4c7c-bbdd-2b5b6f3390ca",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9871),
+                            Id = "de68423c-196f-9e18-8324-7284a4969fdd",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Japon Yeni",
@@ -739,8 +744,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "debc19e9-d695-46cf-a2ec-172b1bb91ab1",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9872),
+                            Id = "657f5b86-9f64-3076-0a7d-8bd5bf996af6",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Norveç Kronu",
@@ -748,8 +753,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "641913e4-2b80-4745-8495-5d19f08d2ec8",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9874),
+                            Id = "b48773f5-c83d-9565-22e9-de1731033532",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / İsveç Kronu",
@@ -757,8 +762,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "01202936-fad4-4870-821f-8f366321b0bd",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9875),
+                            Id = "f2df8cef-2e3a-f2d5-c6e8-aa2be04a03e9",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Danimarka Kronu",
@@ -766,8 +771,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "bf58491c-7e75-4968-8b3c-928b402227a4",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9876),
+                            Id = "a6d7851f-710b-2633-627b-44c36c7d78f3",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / Ruble",
@@ -775,8 +780,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "ef2186fa-6f01-4639-8273-a0ae55de9cc5",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9878),
+                            Id = "e9ae4d41-535d-797d-cb34-21057dac7cb9",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Euro / Sterlin",
@@ -784,8 +789,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "e7604fd0-7816-4f87-a731-963c0615d84f",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9879),
+                            Id = "d1ab1e0b-eff3-3784-ff8a-902b4cecd996",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Euro / İsviçre Frangı",
@@ -793,8 +798,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "af738b01-ca11-4009-b93f-3564c9340836",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9882),
+                            Id = "b9463eba-e59e-4d4f-2fe7-b0b766a82c13",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni Çeyrek",
@@ -802,8 +807,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "7f496dde-b25a-4508-adc4-9f6292973d7a",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9884),
+                            Id = "844b64ab-8119-7262-a468-c7b96ff21eaf",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni Yarım",
@@ -811,8 +816,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "808cd07f-5a24-4c24-aca3-1b15e8f80b51",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9885),
+                            Id = "966bf511-77a1-fe71-7771-bbd3daae4fa5",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni Tam",
@@ -820,8 +825,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "33675218-05b9-4bc1-814c-4cc08c48b711",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9887),
+                            Id = "03b5121b-91f8-2e3e-4f84-8c613cc86dca",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni Ata",
@@ -829,8 +834,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "02eb4017-3fd4-4644-8f78-a4f321c4119d",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9888),
+                            Id = "7f881c83-8661-85aa-10c2-4576cd457d4c",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni 5'li Ata",
@@ -838,8 +843,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "517e4d53-cb1c-48f5-bba5-1200324ef03a",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9924),
+                            Id = "2789dde3-591e-92e0-2516-4a978c637f4c",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Yeni Gremse",
@@ -847,8 +852,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "4e2e67fe-6e94-4c84-b775-771fcc1d111a",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9926),
+                            Id = "e1297431-74c3-9630-a624-d992494768d4",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski Çeyrek",
@@ -856,8 +861,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "bdc2c238-8153-4c17-bf6c-f90925a150b6",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9927),
+                            Id = "0e09859f-52a6-35d1-3898-c079a6a20fb6",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski Yarım",
@@ -865,8 +870,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "814cd0ec-13a6-468e-ac3f-713df44cb5de",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9930),
+                            Id = "55881a7c-2c32-7ccd-221d-60d35c937f49",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski Tam",
@@ -874,8 +879,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "f394cd42-b01b-4d39-8cba-0bb4dab9e631",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9932),
+                            Id = "d58e2e9e-270c-a360-d668-191079ed898d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski Ata",
@@ -883,8 +888,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "3be2b0ab-9286-4964-ad3c-26dcfbc568de",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9934),
+                            Id = "0be70396-bcc1-c1a3-1cc4-707e52e97465",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski 5'li Ata",
@@ -892,8 +897,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "8e4ddfb4-f7a0-486b-ab0e-86dfbb364dc1",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9935),
+                            Id = "4b5c7de6-82fe-b048-b2fb-0d52391bbe0d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Eski Gremse",
@@ -901,8 +906,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "4fe0d247-ed99-40f7-af20-02f8ef1619ec",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9937),
+                            Id = "4a845d8e-da56-3b5a-2f18-053e9da337e5",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Parite USD",
@@ -910,8 +915,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "67c67d3d-0bb4-419f-b6a1-87f371764f18",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9938),
+                            Id = "03a26f14-3541-ce44-0fc5-1dc2ac10042d",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Parite Euro",
@@ -919,8 +924,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "49ca8bac-baf9-4a8e-897e-f3f60ae29932",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9940),
+                            Id = "7512acdb-419b-8fc9-225e-fd39f568d1fb",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Parite Sterlin",
@@ -928,8 +933,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "cdb22797-3de9-4c7c-8f74-3c81466cfa0f",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9941),
+                            Id = "0de93c12-a9f2-5434-3e66-865b9881e42f",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Parite İsviçre Frangı",
@@ -937,8 +942,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "2b178efe-4ac1-4264-9153-94c5f6eeef39",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9944),
+                            Id = "6d19589f-53c6-5335-f5dc-690274d225f1",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Ons Altın (Sanal)",
@@ -946,8 +951,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "2871d6ae-8482-4950-a9d3-18450f37a820",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9945),
+                            Id = "0ff451c4-0265-7711-2095-721553f145dd",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Euro / Dolar (Sanal)",
@@ -955,8 +960,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "2101012e-75ba-476a-9002-40ac5d0b1fb8",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9947),
+                            Id = "dfab566c-cc89-784e-7a41-1c1cd82ee047",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Kilo Gümüş (USD)",
@@ -964,8 +969,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "11fbc2e8-d736-44f6-aabe-80a9f9941322",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9948),
+                            Id = "0e1df900-c438-a325-501a-6e90e5fb06a5",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Dolar / TL (Spot)",
@@ -973,8 +978,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "3d017688-623b-4b8b-a4ce-7e7418b61f71",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9950),
+                            Id = "b3a8fee0-3d7c-b0cf-382b-5d9bcefabfcf",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Fark Euro",
@@ -982,8 +987,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "ca723eaa-9cd8-4174-a92f-93fa6daee14d",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9951),
+                            Id = "88e4403a-7dc5-6ca7-0b7b-7b37a8bc6763",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Fark Altın",
@@ -991,8 +996,8 @@ namespace SarfiyumAPI.Data.Migrations
                         },
                         new
                         {
-                            Id = "f70eb974-c6e7-482b-91c8-caa5a4b6ee25",
-                            CreatedAt = new DateTime(2026, 8, 15, 2, 15, 45, 362, DateTimeKind.Utc).AddTicks(9953),
+                            Id = "a6497315-7b94-2b62-5083-d6f524c84c54",
+                            CreatedAt = new DateTime(2026, 1, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             CreatedByName = "",
                             IsDeleted = false,
                             Name = "Vade Farkı",
@@ -1004,75 +1009,75 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsPublicFeedEnabled")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("LogoUrl")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("PublicSlug")
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("SubscriptionEndDate")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("TaxNumber")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Website")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1083,70 +1088,70 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<decimal>("Amount")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime>("EndDate")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsPaid")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Note")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<int>("PlanType")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime>("StartDate")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("Status")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.HasKey("Id");
 
@@ -1159,7 +1164,7 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<decimal>("AddonAmount")
                         .HasColumnType("decimal(18,10)");
@@ -1168,74 +1173,74 @@ namespace SarfiyumAPI.Data.Migrations
                         .HasColumnType("decimal(18,10)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<int>("OrderIndex")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<decimal>("SellMultiplier")
                         .HasColumnType("decimal(18,10)");
 
                     b.Property<bool>("ShowOnMobile")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("ShowOnWeb")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("SourceKey")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("TenantProductCategoryId")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.HasKey("Id");
 
@@ -1248,60 +1253,60 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int>("OrderIndex")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.HasKey("Id");
 
@@ -1312,61 +1317,61 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("CustomColorsJson")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("DashboardTheme")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("UiSettingsJson")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("WhatsAppNumber")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1380,65 +1385,65 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<int>("ClientSource")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("ConnectionId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("LastLoginDate")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("SessionId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1449,63 +1454,63 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("IpAddress")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsSuccess")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("LoginDate")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<string>("UserAgent")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("UserName")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1516,47 +1521,47 @@ namespace SarfiyumAPI.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("CreatedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("CreatedByName")
                         .IsRequired()
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ModifiedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("ModifiedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<DateTime?>("RemovedAt")
-                        .HasColumnType("datetime2");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("RemovedById")
                         .HasMaxLength(36)
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("RemovedByName")
                         .HasMaxLength(250)
-                        .HasColumnType("nvarchar(250)");
+                        .HasColumnType("character varying(250)");
 
                     b.Property<decimal?>("SpecialAddonAmount")
                         .HasColumnType("decimal(18, 10)");
@@ -1569,15 +1574,15 @@ namespace SarfiyumAPI.Data.Migrations
 
                     b.Property<string>("TenantId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("text");
 
                     b.Property<string>("TenantProductId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(36)");
+                        .HasColumnType("character varying(36)");
 
                     b.Property<string>("VisitorId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1654,34 +1659,34 @@ namespace SarfiyumAPI.Data.Migrations
                     b.OwnsOne("SarfiyumAPI.Core.ValueObjects.Address", "Address", b1 =>
                         {
                             b1.Property<string>("TenantId")
-                                .HasColumnType("nvarchar(36)");
+                                .HasColumnType("character varying(36)");
 
                             b1.Property<string>("City")
                                 .IsRequired()
                                 .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)")
+                                .HasColumnType("character varying(50)")
                                 .HasColumnName("City");
 
                             b1.Property<string>("Country")
                                 .IsRequired()
                                 .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)")
+                                .HasColumnType("character varying(50)")
                                 .HasColumnName("Country");
 
                             b1.Property<string>("District")
                                 .IsRequired()
                                 .HasMaxLength(50)
-                                .HasColumnType("nvarchar(50)")
+                                .HasColumnType("character varying(50)")
                                 .HasColumnName("District");
 
                             b1.Property<string>("FullAddress")
                                 .HasMaxLength(500)
-                                .HasColumnType("nvarchar(500)")
+                                .HasColumnType("character varying(500)")
                                 .HasColumnName("FullAddress");
 
                             b1.Property<string>("ZipCode")
                                 .HasMaxLength(20)
-                                .HasColumnType("nvarchar(20)")
+                                .HasColumnType("character varying(20)")
                                 .HasColumnName("ZipCode");
 
                             b1.HasKey("TenantId");
