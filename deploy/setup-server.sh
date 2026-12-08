@@ -53,7 +53,7 @@ sync_files() {
     for f in sarfiyum-http.conf site.conf.template site-http.conf.template snippets/sarfiyum-app.conf; do
         [ "$SRC/nginx/$f" -ef "$DEPLOY_DIR/nginx/$f" ] || install -m 644 "$SRC/nginx/$f" "$DEPLOY_DIR/nginx/$f"
     done
-    for s in render-sites.sh backup-db.sh restore-db.sh setup-server.sh sarfiyum-nginx-apply.sh; do
+    for s in render-sites.sh backup-db.sh restore-db.sh setup-server.sh sarfiyum-nginx-apply.sh auto-certs.sh; do
         [ "$SRC/$s" -ef "$DEPLOY_DIR/$s" ] || install -m 755 "$SRC/$s" "$DEPLOY_DIR/$s"
     done
 }
@@ -244,6 +244,11 @@ fi
 log "9/9 Günlük veritabanı yedeği (03:30, son 7 gün)"
 echo "30 3 * * * root $DEPLOY_DIR/backup-db.sh >> /var/log/sarfiyum-backup.log 2>&1" > /etc/cron.d/sarfiyum-backup
 chmod 644 /etc/cron.d/sarfiyum-backup
+
+# DNS bu sunucuya yönlendiği anda sertifikayı kendiliğinden alır (auto-certs.sh). İş yoksa sessiz çıkar.
+echo "*/5 * * * * root $DEPLOY_DIR/auto-certs.sh >> /var/log/sarfiyum-certs.log 2>&1" > /etc/cron.d/sarfiyum-certs
+chmod 644 /etc/cron.d/sarfiyum-certs
+echo "Otomatik sertifika kontrolü kuruldu (5 dakikada bir)."
 
 log "Kurulum tamam."
 echo "Sıradaki adım: GitHub'da SarfiyumAPI → Actions → 'Sarfiyum Deploy' → Run workflow"

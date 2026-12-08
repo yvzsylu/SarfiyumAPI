@@ -334,6 +334,7 @@ SarfiyumAPI push (master/main) / elle "Run workflow"
 | `deploy/sarfiyum-nginx-apply.sh` | **`/usr/local/sbin/sarfiyum-nginx-apply`** (root'a ait) | `/opt/sarfiyum/nginx`'teki dosyaları host nginx'e kurar → `nginx -t` → reload. Test başarısızsa önceki Sarfiyum dosyalarını geri koyar ve **reload yapmaz**: diğer siteler etkilenmez. `github-runner` yalnızca bunu sudo ile çalıştırabilir (`/etc/sudoers.d/sarfiyum`). Repodaki sürüm değişirse `setup-server.sh` yeniden çalıştırılmalı (runner root'un dosyasını değiştiremez). |
 | `deploy/setup-server.sh` | `/opt/sarfiyum/` | Kurulum (root, idempotent). x86_64 ve ARM64. Docker, swap (yalnızca RAM < 8 GB ise), iptables 80/443 (eksikse), `github-runner`, `.env`, nginx yardımcısı + sudoers, Let's Encrypt (**webroot** `/var/www/sarfiyum-acme`, nginx durdurulmaz; yenilemede `systemctl reload nginx`), runner, günlük yedek cron'u. `--certs` yalnızca sertifika + nginx adımını çalıştırır. |
 | `deploy/deploy.sh` | `/opt/sarfiyum/` | Workflow'un çalıştırdığı deploy (yukarıdaki a–g). |
+| `deploy/auto-certs.sh` | `/opt/sarfiyum/` + `/etc/cron.d/sarfiyum-certs` | 5 dakikada bir: sertifikası eksik bir ad artık bu sunucuya çözülüyorsa `setup-server.sh --certs`. İş yoksa sessiz. DNS yönlendirildikten sonra **en geç ~5 dk** içinde site HTTPS ile açılır; sonradan yönlenen `www` veya portal adları da aynı şekilde eklenir (`--expand`). |
 | `deploy/backup-db.sh` / `restore-db.sh` | `/opt/sarfiyum/` | Gece 03:30 `pg_dump -Fc` → `/opt/sarfiyum/backups/sarfiyum_*.dump` (7 gün, root 700). Restore: DB'yi silip `.dump`'tan yeniden oluşturur (`--yes` ile sorusuz). |
 
 - Sırlar `/opt/sarfiyum/.env` dosyasında durur (`POSTGRES_PASSWORD`, `JWT_KEY`, `SEED_ADMIN_PASSWORD`). Dosya git'te yok, izni `600`, sahibi `github-runner`. `setup-server.sh` yalnızca **eksik** değişkeni ekler, var olana dokunmaz.
@@ -351,9 +352,9 @@ SarfiyumAPI push (master/main) / elle "Run workflow"
 | 1 | Oracle Security List 80/443 | ✅ Zaten açık (sunucu başka siteleri de yayınlıyor), iptables'ta da açık |
 | 2 | `setup-server.sh --runner-token` | ✅ Çalıştırıldı: `/opt/sarfiyum`, `.env`, nginx yardımcısı + sudoers, runner (`sarfiyum-prod`, etiket `sarfiyum`, servis olarak), yedek cron'u. nginx'e 3 domain için yalnızca-ACME blokları kuruldu; diğer siteler doğrulandı (200) |
 | 3 | Veri | ✅ `restore-db.sh` ile yüklendi: 2 firma, 54 ürün, 3 kullanıcı, 3 rol, 66 katalog (§5.6) |
-| 4 | İlk deploy (imaj build + app) | ⏳ Bekliyor |
+| 4 | İlk deploy (imaj build + app) | ✅ 2026-12-08, `feat/postgres-arm-deploy` branch'inden elle (workflow_dispatch, run 48078232294, 4 dk 30 sn). arm64 imaj, Datshop bağlantısı, admin girişi, `/opt/sarfiyum/web`, `nginx -t` ✅; veri korundu; diğer siteler 200 |
 | 5 | **DNS** (`sarfiyum.com` + `www`, iki portal) → `130.61.19.201` | ⏳ **Alan adı yenilemesi bekleniyor.** 2026-12-08'de `sarfiyum.com` hiç çözülmüyordu |
-| 6 | Sertifika: `sudo /opt/sarfiyum/setup-server.sh --certs` | ⏳ DNS'ten sonra. Host'ta certbot hesabı var, `--email` gerekmez |
+| 6 | Sertifika | 🤖 **Otomatik.** `auto-certs.sh` (cron, 5 dk, root) DNS'i bu IP'yi gösteren ve sertifikası olmayan domain görünce `setup-server.sh --certs` çalıştırır → sertifika + HTTPS site + nginx reload. Başarısız denemeler 30 dk arayla tekrarlanır (Let's Encrypt limiti). Log: `/var/log/sarfiyum-certs.log`. Elle: `sudo /opt/sarfiyum/setup-server.sh --certs` |
 | 7 | `master`'a merge (`chore/repo-health` + `feat/postgres-arm-deploy`) | ⏳ Kullanıcı kararıyla bekletiliyor |
 
 #### Sıfırdan kurulum (sunucu kaybolursa)

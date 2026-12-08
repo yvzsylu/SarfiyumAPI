@@ -32,7 +32,7 @@ install -m 644 "$SRC/nginx/sarfiyum-http.conf"      "$DEPLOY_DIR/nginx/sarfiyum-
 install -m 644 "$SRC/nginx/site.conf.template"      "$DEPLOY_DIR/nginx/site.conf.template"
 install -m 644 "$SRC/nginx/site-http.conf.template" "$DEPLOY_DIR/nginx/site-http.conf.template"
 install -m 644 "$SRC/nginx/snippets/"*.conf         "$DEPLOY_DIR/nginx/snippets/"
-for s in render-sites.sh backup-db.sh restore-db.sh setup-server.sh sarfiyum-nginx-apply.sh; do
+for s in render-sites.sh backup-db.sh restore-db.sh setup-server.sh sarfiyum-nginx-apply.sh auto-certs.sh; do
     install -m 755 "$SRC/$s" "$DEPLOY_DIR/$s"
 done
 bash "$DEPLOY_DIR/render-sites.sh" "$DEPLOY_DIR"
@@ -90,7 +90,7 @@ docker image prune -f >/dev/null
 
 if ! grep -q . "$DEPLOY_DIR/nginx/certs.txt" 2>/dev/null; then
     echo "UYARI: Hiçbir domainin sertifikası yok; site dışarıdan erişilemez."
-    echo "       DNS yönlenince sunucuda: sudo /opt/sarfiyum/setup-server.sh --certs"
+    echo "       DNS yönlenince auto-certs (cron, 5 dk) sertifikayı kendiliğinden alır."
 fi
 
 log "Deploy tamam: $SHA"
