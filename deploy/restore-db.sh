@@ -17,10 +17,14 @@ fi
 
 cd "$DEPLOY_DIR"
 docker compose up -d postgres
-for i in $(seq 1 30); do
-    docker exec sarfiyum_postgres pg_isready -U sarfiyum -d postgres >/dev/null 2>&1 && break
+# -h 127.0.0.1 (TCP) şart: boş bir volume'da imaj önce yalnızca unix soketinden dinleyen geçici bir
+# init sunucusu açar; soket üzerinden pg_isready ona "hazır" der ve geri yükleme yarışa girer.
+ready=0
+for i in $(seq 1 60); do
+    if docker exec sarfiyum_postgres pg_isready -h 127.0.0.1 -U sarfiyum -d postgres >/dev/null 2>&1; then ready=1; break; fi
     sleep 2
 done
+[ "$ready" -eq 1 ] || { echo "PostgreSQL 2 dakikada hazır olmadı." >&2; exit 1; }
 
 app_was_running=0
 if docker ps --format '{{.Names}}' | grep -qx sarfiyum_backend; then

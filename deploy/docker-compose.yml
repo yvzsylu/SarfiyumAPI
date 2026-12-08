@@ -29,7 +29,8 @@ services:
     networks: [sarfiyum-net]
     logging: *default-logging
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sarfiyum -d sarfiyum"]
+      # TCP ile: init sırasındaki geçici (yalnızca soket) sunucu "sağlıklı" sayılmasın.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sarfiyum -d sarfiyum"]
       interval: 10s
       timeout: 5s
       retries: 10
