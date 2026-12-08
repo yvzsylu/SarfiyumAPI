@@ -56,17 +56,42 @@ namespace SarfiyumAPI.Services
             _logger.LogInformation("🚀 GoldPriceHostedService Başlatılıyor...");
 
             string serverUrl = _configuration["SocketServer:Url"] ?? throw new Exception("Url Yok");
-            string myKey = _configuration["SocketServer:Key"] ?? throw new Exception("Key Yok");
+            // Key boşsa Datshop'un ÜCRETSİZ (15 dk gecikmeli) yayınına anahtarsız bağlanılır.
+            // Ücretli plana dönmek için Url'i https://sse.datshop.com.tr yapıp Key vermek,
+            // Path'i de boş bırakmak yeterli.
+            string? myKey = _configuration["SocketServer:Key"];
+            string? socketPath = _configuration["SocketServer:Path"];
+            bool isFreePlan = string.IsNullOrWhiteSpace(myKey);
 
-            _client = new SocketIOClient.SocketIO(serverUrl, new SocketIOOptions
+            var options = new SocketIOOptions
             {
-                Auth = new { socket_key = myKey },
-                Query = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("socket_key", myKey) },
-                Transport = TransportProtocol.Polling | TransportProtocol.WebSocket,
+                // Ücretsiz plan yalnızca websocket ile bağlanmayı belgeliyor.
+                Transport = isFreePlan
+                    ? TransportProtocol.WebSocket
+                    : TransportProtocol.Polling | TransportProtocol.WebSocket,
                 EIO = SocketIO.Core.EngineIO.V4,
                 Reconnection = true,
-                ReconnectionDelay = 1000
-            });
+                ReconnectionDelay = isFreePlan ? 5000 : 1000 // Free plan 429 (rate limit) verebiliyor.
+            };
+
+            if (!string.IsNullOrWhiteSpace(socketPath))
+            {
+                options.Path = socketPath; // Free plan: "/free-socket"
+            }
+
+            if (!isFreePlan)
+            {
+                options.Auth = new { socket_key = myKey };
+                options.Query = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("socket_key", myKey!) };
+            }
+
+            _logger.LogInformation(isFreePlan
+                ? $"[SOCKET] Datshop ÜCRETSİZ yayın (15 dk gecikmeli): {serverUrl}{socketPath}"
+                : $"[SOCKET] Datshop ücretli yayın: {serverUrl}");
+
+            // Not: Free plan aynı paketi "price", "price_update" ve "price_changed" olarak
+            // üç kez gönderiyor; yalnızca "price_changed" dinlenir (ücretli planla aynı event).
+            _client = new SocketIOClient.SocketIO(serverUrl, options);
 
             _client.OnConnected += (sender, e) => _logger.LogInformation("✅ [SOCKET] Bağlantı Başarılı!");
 
