@@ -47,6 +47,8 @@ services:
       TZ: Europe/Istanbul
       ConnectionStrings__Default: "Server=sarfiyum_mssql,1433;Database=SarfiyumDB;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
       Jwt__Key: ${JWT_KEY:?.env içinde JWT_KEY yok}
+      # Seed admin şifresi; boşsa app admin şifresine dokunmaz (yalnızca uyarı loglar).
+      SeedAdmin__Password: ${SEED_ADMIN_PASSWORD:-}
       Database__MigrateOnStartup: "true"
     volumes:
       # Firma logoları. Container yeniden oluşturulunca kaybolmasın diye host'ta tutulur.

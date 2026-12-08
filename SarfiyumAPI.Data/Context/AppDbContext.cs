@@ -10,6 +10,9 @@ namespace SarfiyumAPI.Data.Context
 {
     public class AppDbContext : IdentityDbContext<AppUser>, IDataContext
     {
+        /// <summary>Seed ile oluşturulan SuperAdmin kullanıcısının sabit Id'si.</summary>
+        public const string SeedAdminUserId = "9245fe4a-d402-451c-b9ed-9c1a04247482";
+
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
         public DbSet<Tenant> Tenants { get; set; }
@@ -114,7 +117,15 @@ namespace SarfiyumAPI.Data.Context
 
             const string ADMIN_ROLE_ID = "341743f0-asd2-42de-afbf-59kmkkmk72cf6";
             const string USER_ROLE_ID = "80f83660-321f-43f1-abc4-325256252256";
-            const string ADMIN_USER_ID = "9245fe4a-d402-451c-b9ed-9c1a04247482";
+            const string ADMIN_USER_ID = SeedAdminUserId;
+            // Admin seed'i SABİT değerlerle yazılır (model snapshot'taki değerlerin aynısı).
+            // Eskiden şifre burada düz metin olarak hash'leniyordu; tuz ve stamp'ler her derlemede
+            // rastgele olduğu için model deterministik değildi ve HER migration, admin şifresini
+            // koddaki şifreye geri sıfırlayan bir UpdateData içeriyordu. Gerçek şifre artık açılışta
+            // SeedAdmin:Password ortam değişkeninden uygulanır (AdminPasswordBootstrapper).
+            const string ADMIN_SEED_PASSWORD_HASH = "AQAAAAIAAYagAAAAEBej2KnuI1stSY2jZb79QnHV5fhTg7tujf+uMfC0tBsU3R4inTHZO2oBt8fnVRrG7A==";
+            const string ADMIN_SEED_SECURITY_STAMP = "67fbbd2e-2065-4ce4-82fc-526ed7055f07";
+            const string ADMIN_SEED_CONCURRENCY_STAMP = "1732f5f1-4cd4-4abb-b106-f683133982e1";
 
             // Rolleri Ekle
             builder.Entity<IdentityRole>().HasData(
@@ -133,12 +144,11 @@ namespace SarfiyumAPI.Data.Context
                 EmailConfirmed = true,
                 FullName = "Yavuz Soylu",
                 TenantId = null,
-                SecurityStamp = Guid.NewGuid().ToString()
+                SecurityStamp = ADMIN_SEED_SECURITY_STAMP,
+                ConcurrencyStamp = ADMIN_SEED_CONCURRENCY_STAMP,
+                PasswordHash = ADMIN_SEED_PASSWORD_HASH
             };
 
-            // Şifre Hashleme
-            var passwordHasher = new PasswordHasher<AppUser>();
-            adminUser.PasswordHash = passwordHasher.HashPassword(adminUser, "Zs241994");
 
             builder.Entity<AppUser>().HasData(adminUser);
 

@@ -17,6 +17,33 @@ using SarfiyumAPI.Service.Jobs;
 var builder = WebApplication.CreateBuilder(args);
 
 // ==================================================================
+// 0. ZORUNLU SIRLAR (koda gömülmez — AGENTS.md §6 / §7)
+// ==================================================================
+// appsettings.json'da bu değerler bilinçli olarak BOŞTUR. Sunucuda ortam değişkeninden
+// (docker-compose → /opt/sarfiyum/.env), lokalde `dotnet user-secrets`'tan gelir.
+// Eksikse uygulama anlaşılır bir mesajla hiç açılmaz; aksi halde ilk istekte ya da
+// ilk token üretiminde belirsiz bir hatayla düşerdi.
+{
+    var missing = new List<string>();
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Default")))
+        missing.Add("ConnectionStrings__Default (veritabanı bağlantısı)");
+
+    var jwtKey = builder.Configuration["Jwt:Key"];
+    if (string.IsNullOrWhiteSpace(jwtKey))
+        missing.Add("Jwt__Key (JWT imzalama anahtarı)");
+    else if (System.Text.Encoding.UTF8.GetByteCount(jwtKey) < 32)
+        missing.Add("Jwt__Key en az 32 byte olmalı (HS256)");
+
+    if (missing.Count > 0)
+    {
+        throw new InvalidOperationException(
+            "Zorunlu yapılandırma eksik: " + string.Join(", ", missing) + ". " +
+            "Sunucuda ortam değişkeni olarak verin (docker-compose / .env); lokalde " +
+            "`dotnet user-secrets set \"Jwt:Key\" \"...\" --project SarfiyumAPI` kullanın (AGENTS.md §6).");
+    }
+}
+
+// ==================================================================
 // 1. TEMEL KONFİGÜRASYONLAR
 // ==================================================================
 
@@ -134,6 +161,9 @@ else
     // Sunucuda (Production) gerçek Datshop verileri akacak
     builder.Services.AddHostedService<GoldPriceHostedService>();
 }
+
+// Seed admin şifresini SeedAdmin__Password'dan uygular (boşsa no-op). Migration'dan sonra çalışır.
+builder.Services.AddHostedService<SarfiyumAPI.Services.AdminPasswordBootstrapper>();
 
 
 // ==================================================================

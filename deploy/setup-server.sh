@@ -124,6 +124,12 @@ EOF
 else
     echo ".env zaten var, dokunulmadı."
 fi
+# Seed admin (yvzsylu) şifresi. Eski şifre git geçmişinde olduğu için app açılışta bunu uygular
+# (AdminPasswordBootstrapper). Sonradan eklenen değişken olduğu için var olan .env'e de eklenir.
+if ! grep -q "^SEED_ADMIN_PASSWORD=" "$ENV_FILE"; then
+    echo "SEED_ADMIN_PASSWORD=Ad$(openssl rand -hex 10)Z7" >> "$ENV_FILE"
+    echo "SEED_ADMIN_PASSWORD eklendi. Admin girişi için: sudo grep SEED_ADMIN_PASSWORD $ENV_FILE"
+fi
 chown "$RUNNER_USER:$RUNNER_USER" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 
