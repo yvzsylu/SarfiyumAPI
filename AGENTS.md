@@ -404,7 +404,7 @@ yüklendi (§5.1, adım 3).
 | # | Sorun | Ne yapıldı |
 |---|---|---|
 | V1 | **54 ürünün tamamında `ShowOnWeb = ShowOnMobile = false`.** `addshowonwebandmobile` migration'ı kolonları `defaultValue: false` ile ekliyordu; entity varsayılanı ise `true`. Yedek bu migration'dan önce alındığı için her şey gizli kaldı → hiçbir istemci fiyat görmüyordu. | Taşınan veride ikisi de `true` yapıldı (özellik öncesi davranış). |
-| V2 | **Çil Çil Altın'ın aboneliği 2026-01-02'de bitmiş** (`SubscriptionEndDate`). Abonelik yayında da kontrol edildiği için (§10.4) bu firmanın kullanıcıları fiyat göremez. Deneme Holding'de bitiş tarihi boş. | ⏳ **Kullanıcı kararı bekliyor.** Admin panelinden uzatılabilir. |
+| V2 | **Çil Çil Altın'ın aboneliği 2026-01-02'de bitmiş** (`SubscriptionEndDate`). Abonelik yayında da kontrol edildiği için (§10.4) bu firmanın kullanıcıları fiyat göremez. Deneme Holding'de bitiş tarihi boş. | ✅ **Karar (2026-12-08): değiştirilmeyecek.** Müşteri firmalar yalnızca veri/ayar örneği olarak duruyor; müşterilerin mobil uygulamalarının ve portal domainlerinin çalışması artık beklenmiyor. Hedef yalnızca `sarfiyum.com` + Sarfiyum'un kendi uygulaması. |
 
 **Doğrulama (lokal):** Development (mock) ile giriş, `/goldhub` snapshot + delta, `/publichub`, logout ✅.
 Production modunda taşınan veriyle: gerçek Datshop ücretsiz akışı (183 sembol), admin girişi
