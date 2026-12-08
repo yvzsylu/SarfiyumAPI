@@ -1,0 +1,37 @@
+name: CI
+
+# Yalnızca doğrulama: derler, (varsa) test eder, HİÇBİR ŞEY deploy etmez.
+# master/main push'ları deploy.yml'e aittir; bu workflow onlarda çalışmaz.
+# GitHub-hosted runner kullanır — sunucudaki self-hosted runner'a (label: sarfiyum) iş düşmez.
+on:
+  pull_request:
+  push:
+    branches-ignore: [ "master", "main" ]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.x"
+
+      - name: Restore
+        run: dotnet restore SarfiyumAPI.sln
+
+      - name: Build
+        run: dotnet build SarfiyumAPI.sln --configuration Release --no-restore
+
+      - name: Test
+        if: hashFiles('**/*Tests.csproj', '**/*Test.csproj') != ''
+        run: dotnet test SarfiyumAPI.sln --configuration Release --no-build --verbosity normal
