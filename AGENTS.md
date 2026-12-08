@@ -327,7 +327,8 @@ SarfiyumAPI push (master/main) / elle "Run workflow"
 | `deploy/deploy.sh` | Workflow'un çalıştırdığı deploy (yukarıdaki a–f). |
 | `deploy/backup-db.sh` / `restore-db.sh` | Gece 03:30 tam yedek → `/opt/sarfiyum/backups` (7 gün). Restore `.bak`'ı mevcut DB'nin üzerine yazar. |
 
-- Sırlar: `/opt/sarfiyum/.env` (`MSSQL_SA_PASSWORD`, `JWT_KEY`, `MSSQL_MEMORY_LIMIT_MB`) — git'te yok, `chmod 600`.
+- Sırlar `/opt/sarfiyum/.env` dosyasında durur (`MSSQL_SA_PASSWORD`, `JWT_KEY`, `SEED_ADMIN_PASSWORD`, `MSSQL_MEMORY_LIMIT_MB`). Dosya git'te yok, izni `chmod 600`.
+- Var olan bir `.env`'de `SEED_ADMIN_PASSWORD` yoksa `setup-server.sh` yeniden çalıştırıldığında eklenir. Admin şifresini görmek için: `sudo grep SEED_ADMIN_PASSWORD /opt/sarfiyum/.env`.
 - Logolar: `/opt/sarfiyum/uploads` (app'e ve nginx'e bind mount) → container yenilense de kalır.
 - Datshop ücretsiz planı anahtarsız olduğu için `SocketServer__Key` gerekmez.
 - ⚠️ SQL Server imajı yalnızca **x86_64** çalışır; Oracle ARM (Ampere) instance'ta kurulum script'i durur. Express sınırları: DB başına 10 GB, ~1.4 GB buffer pool.
@@ -343,6 +344,16 @@ SarfiyumAPI push (master/main) / elle "Run workflow"
 6. GitHub → SarfiyumAPI → Actions → **Sarfiyum Deploy** → *Run workflow* (veya master'a push).
 7. Eski veriler varsa: `sudo /opt/sarfiyum/restore-db.sh /yol/SarfiyumDB.bak`. Yoksa DB seed'le (66 katalog + admin) boş başlar.
 8. DNS'i sonradan yönlenen domain için: `sudo /opt/sarfiyum/setup-server.sh --email <eposta>` (yalnızca eksik sertifikayı alır).
+
+### 5.5 CI ve Dependabot (2026-12-08)
+
+| Dosya | Ne yapar |
+|---|---|
+| `.github/workflows/ci.yml` | **Yalnızca doğrulama yapar, deploy etmez.** `pull_request`'te ve `master`/`main` **dışındaki** branch push'larında çalışır: setup-dotnet 8.x, restore, Release build, varsa test projesi. GitHub-hosted `ubuntu-latest` kullanır; sunucudaki self-hosted runner'a iş düşmez. |
+| `.github/dependabot.yml` | `nuget` ve `github-actions` için haftalık PR açar, en fazla 5 açık PR. `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore*` ve CodeGeneration için **major** güncellemeleri yok sayar; bunlar net8.0 ile derlenmez, runtime yükseltmesi ayrı bir iştir. |
+
+> ⚠️ Dependabot PR'ları `master`'ı hedefler; **merge etmek canlıya deploy etmektir.** CI yeşil olsa bile merge bir bakım işi gibi ele alınmalı.
+> Henüz test projesi yok; CI şu an yalnızca "derleniyor mu" kontrolü yapıyor.
 
 ### 5.2 BULGULAR — ALTYAPI (sunucu tarafı, kod değil)
 
@@ -435,26 +446,48 @@ dotnet ef migrations add <Ad> -p SarfiyumAPI.Data -s SarfiyumAPI
 dotnet ef database update  -p SarfiyumAPI.Data -s SarfiyumAPI
 ```
 
-> `appsettings.json` içindeki connection string **canlı sunucuya** bakar. Lokal geliştirme için yorumdaki SQLEXPRESS satırına geçilmelidir; aksi halde lokal testler canlı veriyi bozar. **Bu bir tuzaktır, dikkat.**
+### Sırlar ve yerel ayarlar (2026-12-08)
+
+`appsettings.json`'da `ConnectionStrings:Default` ve `Jwt:Key` **boştur**. Bunlar eksikse ya da JWT anahtarı 32 byte'tan kısaysa uygulama açılışta anlaşılır bir hatayla durur.
+
+| Ayar | Lokal (Development) | Sunucu (Production) |
+|---|---|---|
+| `ConnectionStrings:Default` | `appsettings.Development.json` (yerel SQLEXPRESS, sır içermez) | `ConnectionStrings__Default` (compose, `.env`'deki SA şifresiyle) |
+| `Jwt:Key` | **`dotnet user-secrets`** | `Jwt__Key` (`.env` → `JWT_KEY`) |
+| `SeedAdmin:Password` | gerekmez (boşsa hiçbir şey yapılmaz) | `SeedAdmin__Password` (`.env` → `SEED_ADMIN_PASSWORD`) |
+| `SocketServer:Key` | gerekmez (mock) | gerekmez, ücretsiz plan anahtarsız. Ücretli plana dönülürse `SocketServer__Key` |
+
+İlk kurulumda bir kez çalıştırılır. Anahtar repoda değil, `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` içinde durur:
+
+```bash
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -hex 48)" --project SarfiyumAPI
+# Lokal DB farklıysa:
+dotnet user-secrets set "ConnectionStrings:Default" "..." --project SarfiyumAPI
+```
+
+> `dotnet ef` komutları da `Program.cs`'ten geçtiği için aynı user-secrets'a ihtiyaç duyar.
+> Development ortamında `appsettings.Development.json` yerel DB'ye bağlandığı için canlı DB'ye yanlışlıkla bağlanma riski yoktur.
 
 ---
 
-## 7. BULGULAR — GÜVENLİK (aksiyon alınmadı, karar bekliyor)
+## 7. BULGULAR — GÜVENLİK
 
 | # | Bulgu | Konum | Şiddet |
 |---|---|---|---|
-| G1 | **SQL Server `sa` şifresi düz metin ve git geçmişinde** | `SarfiyumAPI/appsettings.json` | 🔴 Kritik |
-| G2 | **JWT imzalama anahtarı düz metin ve git geçmişinde** (32 karakterlik zayıf anahtar) | `appsettings.json → Jwt:Key` | 🔴 Kritik |
+| G1 | **SQL Server `sa` şifresi düz metin ve git geçmişinde.** → 2026-12-08: **kod tarafı çözüldü.** `appsettings.json`'da değer boş; sunucuda `.env`'den geliyor. Şifrenin ait olduğu eski SQL Server (`212.87.221.91`) kapandı. Yeni sunucunun SA şifresini `setup-server.sh` rastgele üretiyor. ⏳ **Rotasyon bekliyor:** aynı şifre başka bir sunucuda veya serviste kullanılıyorsa orada değiştirilmeli. Git geçmişi yeniden yazılmadı. | `SarfiyumAPI/appsettings.json` | 🟡 Kod ✅ / rotasyon ⏳ |
+| G2 | **JWT imzalama anahtarı düz metin ve git geçmişinde** (32 karakterlik zayıf anahtar). → 2026-12-08: **kod tarafı çözüldü.** `appsettings.json`'da değer boş; anahtar eksik veya kısaysa uygulama açılmıyor. Yeni sunucuda `JWT_KEY` 96 hex karakter olarak rastgele üretiliyor. ⏳ **Rotasyon:** eski anahtar `.env`'e elle kopyalanmadığı sürece sorun yok. DB kaybıyla tüm oturumlar zaten sıfırlandığı için rotasyonun "herkes çıkış yapar" maliyeti şu an yok. | `appsettings.json → Jwt:Key` | 🟡 Kod ✅ / rotasyon ⏳ |
 | G3 | ~~**Datshop canlı socket key'i düz metin**~~ → 2026-12-08: ücretsiz plana geçildi, `appsettings.json`'daki key silindi. Key git geçmişinde ve `DataShopFreeServiceTestApp/Program.cs`'te hâlâ duruyor; ücretli abonelik bittiği için risk düşük. | `appsettings.json → SocketServer:Key` | 🟢 Düşük |
-| G4 | **Admin kullanıcı adı + şifresi kaynak kodda** (`yvzsylu` / düz metin), seed data içinde | `AppDbContext.OnModelCreating` | 🔴 Kritik |
+| G4 | **Admin kullanıcı adı ve şifresi kaynak kodda** (`yvzsylu`, şifre düz metin), seed data içinde. → 2026-12-08: **kod tarafı çözüldü.** Düz metin şifre kaldırıldı. Seed artık model snapshot'taki **sabit** hash ve stamp değerlerini kullanıyor. Gerçek şifre açılışta `SeedAdmin__Password`'dan uygulanıyor (`AdminPasswordBootstrapper`). Ayar doluyken **doğruluk kaynağı ortam değişkenidir**: panelden değiştirilen admin şifresi restart'ta geri döner. Migration üretilmedi. İlgili ek bulgu: **G11**. ⏳ **Rotasyon:** eski şifre git geçmişinde; aynı şifre başka bir hesapta kullanılıyorsa değiştirilmeli. | `AppDbContext.OnModelCreating` | 🟡 Kod ✅ / rotasyon ⏳ |
 | G5 | Non-viewer JWT ömrü **6 ay**, iptal mekanizması yok. Çalınan token 6 ay geçerli (tek fren: `SessionCheckMiddleware`) | `AuthService.LoginAsync` | 🟠 Yüksek |
 | G6 | Şifre üretimi `System.Random` ile (kriptografik değil, tahmin edilebilir) | `AuthService.GenerateRandomPassword` | 🟠 Yüksek |
 | ~~G7~~ | ~~`ToggleWeb` / `ToggleMobile` metotlarında `tenantId` null kontrolü yok~~ → ✅ **2026-08-15'te çözüldü.** Her ikisine de `if (string.IsNullOrEmpty(tenantId)) return Unauthorized();` eklendi; derleyicinin CS8604 uyarıları da kapandı. | `ProductController` | ✅ |
 | G8 | `ValidateAudience = false` ama token'a audience yazılıyor; `Jwt:ExpiryInMinutes` ayarı tanımlı ama hiç kullanılmıyor | `Program.cs`, `AuthService` | 🟡 Orta |
 | G9 | `AddPolicy("AdminOnly"/"UserOnly")` tanımlı, hiçbir yerde kullanılmıyor (ölü yapılandırma) | `Program.cs` | 🟢 Düşük |
+| ~~**G11**~~ | 🔴 **Her migration admin şifresini koddaki şifreye sıfırlıyordu.** Seed'deki şifre her model derlemesinde `PasswordHasher` ile rastgele tuzla yeniden hash'leniyordu; `SecurityStamp` ve `ConcurrencyStamp` de `Guid.NewGuid()` idi. Model snapshot ile hiç eşleşmediği için `20251124…` ile `20260413…` arasındaki **21 migration'ın 20'si** admin satırına yeni `PasswordHash` yazan bir `UpdateData` içeriyor. Sonuç: panelden değiştirilen admin şifresi bir sonraki deploy'daki migration ile git'teki şifreye dönüyordu. Yeni sunucuda yerel yedek restore edilip 7 migration uygulandığında da bu oldu. → ✅ **2026-12-08'de düzeltildi** (G4 ile aynı commit). Seed değerleri sabit. Geçici bir kopyada üretilen deneme migration'ında `AspNetUsers` işlemi **0**; kalan gürültü yalnızca M18 (134 `SystemCatalogs` işlemi). | `AppDbContext`, `Migrations/` | ✅ |
+| **G12** | **Bilinen açığı olan bağımlılıklar** (2026-12-08 taraması). Doğrudan: `MailKit 4.14.1` ve `MimeKit 4.14.0` (orta). Geçişli: `System.Text.Json 8.0.4` / `7.0.3`, `System.Security.Cryptography.Pkcs 8.0.1` ve `Microsoft.Build 17.8.3` (yüksek); `NuGet.Packaging 6.3.1` (kritik, EF tasarım araçlarından gelir). Dependabot haftalık PR açacak (§5.5). | `*.csproj` | 🟠 Yüksek |
 | ~~G10~~ | ~~**Logout endpoint'i yok.**~~ → ✅ **2026-08-15'te çözüldü (Adım 3).** `POST /api/auth/logout` eklendi (`[Authorize]`, gövde almaz — kimin hangi oturumu kapattığı token claim'lerinden okunur, böylece bir istemci başkasının oturumunu kapatamaz). Yaptığı iş: `UserActiveSession` satırını siler, oturum önbelleğini düşürür, `ForceCheckSession` sinyali yollar ve kullanıcının açık SignalR bağlantılarını yayın gruplarından çıkarır. **Token'daki `SessionId` DB'dekiyle karşılaştırılır:** eski bir token, aradan yapılmış yeni bir girişin oturumunu kapatamaz. İşlem idempotenttir. Web ve mobil istemciler bağlandı. | `AuthController`, `AuthService` | ✅ |
 
-> **Not:** G1–G4 için sadece dosyayı temizlemek yetmez; **anahtarların rotasyonu + git geçmişinin temizlenmesi** gerekir.
+> **Not:** G1–G4 için yalnızca dosyayı temizlemek yetmez; **anahtarlar rotasyona alınmalıdır.** 2026-12-08 kararı: git geçmişi **yeniden yazılmadı**. Repo private olduğu için rotasyon yeterli kabul edildi.
 
 ### Repo görünürlüğü (2026-08-15'te doğrulandı)
 
@@ -787,6 +820,7 @@ ve üç repoda UI demek, sonradan dönmek maliyetli.
 | 2026-12-08 | **Datshop ücretsiz plana geçiş (15 dk gecikmeli).** `GoldPriceHostedService` artık `SocketServer:Key` boşsa anahtarsız, yalnızca websocket ile bağlanıyor ve `SocketServer:Path` (`/free-socket`) destekliyor; key doluysa eski ücretli davranış aynen korunuyor. `appsettings.json`: `Url` → `https://free.datshop.com.tr`, `Path` → `/free-socket`, `Key` → boş. Canlı probe ile doğrulandı: free yayın aynı paketi `price`, `price_update` ve `price_changed` olarak üç kez gönderiyor (yalnızca `price_changed` dinleniyor), format ücretliyle aynı, **~185 sembol** geliyor ve `SystemCatalog`'daki **66 sembolün tamamı mevcut** (boşluklu `5 Gr Gram Altın` dahil → L2 kısmen doğrulandı). Paketler seyrek (gözlemde 150 sn'de 2 paket) olduğu için watchdog eşiği 60 → **300 sn**, backoff üst sınırı 300 → **900 sn**. ⚠️ Sunucudaki `docker-compose.yml` `SocketServer__Key` / `SocketServer__Url` ile eziyorsa bu değişkenler kaldırılmalı, yoksa ücretli uca bağlanmaya devam eder. Migration/API sözleşmesi değişikliği **yok**. |
 | 2026-12-08 | **Yeni sunucu (`130.61.19.201`) + self-hosted GitHub Actions.** Sunucu yapılandırması ilk kez repoya alındı (`deploy/`): compose (SQL Server 2022 Express artık aynı sunucuda container, app, nginx), nginx (D1–D4, D7, D8, D9 hepsi dahil), `setup-server.sh` (Docker, swap, Oracle iptables, runner, Let's Encrypt, `.env`, yedek cron'u), `deploy.sh` (sunucuda build, otomatik migration, sağlık kontrolü + otomatik geri dönüş, kesintisiz nginx reload), `backup-db.sh`/`restore-db.sh`. `deploy.yml` → `runs-on: [self-hosted, sarfiyum]`; Docker Hub/SSH kaldırıldı. `Program.cs`: `Database:MigrateOnStartup` (varsayılan kapalı, yalnızca compose'ta açık). `.gitattributes`: `*.sh` ve `deploy/**` LF. **Yerelde Docker ile uçtan uca doğrulandı:** imaj build, boş DB'ye 22 migration (66 katalog + admin seed), free Datshop bağlantısı, sağlık kontrolü, nginx `-t`, 80→443, D9 cache başlıkları, uploads, `/api/public` 404, `/goldhub` 401, `/publichub` 200, yedek + restore. Bu sırada bulunan hata: Express `BACKUP ... WITH COMPRESSION` desteklemiyor (düzeltildi). **Test EDİLMEDİ:** `setup-server.sh` (gerçek Ubuntu/Oracle, certbot, runner kaydı) ve `deploy.sh`'ın runner içinde çalışması. |
 | 2026-12-08 | **Veritabanı kaybı ve kurtarma.** Eski DB sunucusu (`212.87.221.91`) kapandı; erişim ve yedek yok. Geliştirici makinesindeki yerel `SarfiyumDB` (son migration `20251219002454`) `COPY_ONLY` ile `C:\Users\Public\SarfiyumYedek\SarfiyumDB.bak`'a yedeklendi. **Yerelde Docker'da doğrulandı:** `restore-db.sh` adımlarıyla geri yüklendi, app açılışta eksik **7 migration**'ı hatasız uyguladı, 66 katalog sembolü eklendi, 54 ürünün tamamının `SourceKey`'i katalogda (= free Datshop yayınında) mevcut, kullanıcılar `fatihcil`, `denemeholding`, `yvzsylu`. Kayıp: Altın Köşe tenant'ı, mobil müşteri hesapları, Aralık 2025 sonrası tüm değişiklikler. **Ders:** artık `backup-db.sh` her gece yedek alıyor; yedeklerin sunucu DIŞINA da kopyalanması gerekiyor (§5.1). |
+| 2026-12-08 | **Repo sağlığı (`chore/repo-health`).** **Tarama:** build 0 hata / 68 uyarı (çoğu nullable ve migration adlarından gelen CS8981). `--vulnerable` → G12. `--outdated` → yalnızca major sürümler (.NET 11, SocketIOClient 4, MailKit 5); Dependabot'ta major'lar filtrelendi. **G1, G2, G4 kod tarafı çözüldü:** `appsettings.json`'da sır kalmadı; eksik sırda uygulama anlaşılır hatayla açılmıyor; seed'deki düz metin admin şifresi kaldırıldı, gerçek şifre `SeedAdmin__Password`'dan geliyor (`AdminPasswordBootstrapper`). `setup-server.sh` ve compose `SEED_ADMIN_PASSWORD`'ı taşıyor. Lokal geliştirme user-secrets'a geçti (§6). **Yeni bulgu G11** (her migration admin şifresini sıfırlıyordu) aynı değişiklikle kapandı. **CI** (`ci.yml`, yalnızca PR ve feature branch) ve **Dependabot** eklendi (§5.5). Migration üretilmedi, git geçmişi yeniden yazılmadı. Rotasyon bekleyen sırlar §7'de. |
 
 ---
 
