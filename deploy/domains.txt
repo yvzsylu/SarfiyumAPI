@@ -1,0 +1,7 @@
+# Her satır bir site (= bir Let's Encrypt sertifikası). İlk ad ana addır.
+# Satırdaki adlardan DNS'i bu sunucuyu göstermeyenler atlanır; ana ad gösterene kadar
+# site etkinleştirilmez. Yeni domain eklemek için satır ekleyip setup-server.sh'ı yeniden çalıştırın.
+# Yeni domain ayrıca Program.cs → ProdCors listesine de eklenmelidir.
+sarfiyum.com www.sarfiyum.com
+portal.cilcilaltin.com
+portal.altinkosenadirkuyumculuk.com

@@ -216,6 +216,40 @@ builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 
+// ==================================================================
+// Açılışta migration (yalnızca Database:MigrateOnStartup = true ise)
+// ==================================================================
+// Sunucuda SQL Server aynı docker-compose içinde çalışıyor; sıfırdan kurulan bir
+// veritabanının şeması (ve seed verisi: SystemCatalog, admin) burada oluşturulur,
+// sonraki migration'lar da deploy ile otomatik uygulanır (AGENTS.md §5).
+// Lokalde kapalıdır; ayar verilmezse davranış eskisiyle aynıdır.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    var migrationLogger = app.Services.GetRequiredService<ILogger<Program>>();
+    for (var attempt = 1; ; attempt++)
+    {
+        try
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var pending = db.Database.GetPendingMigrations().ToList();
+            if (pending.Count > 0)
+            {
+                migrationLogger.LogInformation($"[MIGRATION] Uygulanacak migration'lar: {string.Join(", ", pending)}");
+                db.Database.Migrate();
+                migrationLogger.LogInformation("[MIGRATION] Veritabanı güncel.");
+            }
+            break;
+        }
+        catch (Exception ex) when (attempt < 12)
+        {
+            // SQL Server container'ı yeni açıldığında ilk saniyelerde bağlantı reddedebilir.
+            migrationLogger.LogWarning($"[MIGRATION] Veritabanına ulaşılamadı (deneme {attempt}/12): {ex.Message}");
+            Thread.Sleep(TimeSpan.FromSeconds(5));
+        }
+    }
+}
+
 // Scheduler Setup
 app.Services.UseScheduler(scheduler =>
 {
