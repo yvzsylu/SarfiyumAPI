@@ -1,39 +1,41 @@
 #!/usr/bin/env bash
-# Bir .bak dosyasını SarfiyumDB olarak geri yükler (mevcut veritabanının ÜZERİNE yazar).
-#   sudo /opt/sarfiyum/restore-db.sh /yol/SarfiyumDB.bak
+# Bir pg_dump yedeğini (custom format, .dump) Sarfiyum veritabanı olarak geri yükler.
+# Mevcut veritabanı SİLİNİP yeniden oluşturulur.
+#   sudo /opt/sarfiyum/restore-db.sh /yol/sarfiyum.dump [--yes]
 # Backend geri yükleme süresince durdurulur; açılışta eksik migration'lar otomatik uygulanır.
 set -euo pipefail
 
 DEPLOY_DIR=/opt/sarfiyum
-BAK="${1:-}"
-[ -f "$BAK" ] || { echo "Kullanım: $0 <dosya.bak>" >&2; exit 1; }
+DUMP="${1:-}"
+[ -f "$DUMP" ] || { echo "Kullanım: $0 <dosya.dump> [--yes]" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "root olarak çalıştırın." >&2; exit 1; }
-set -a; . "$DEPLOY_DIR/.env"; set +a
 
-sql() {
-    docker exec sarfiyum_mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b "$@"
-}
-
-fname="restore_$(date +%s).bak"
-install -o 10001 -g 10001 -m 640 "$BAK" "$DEPLOY_DIR/backups/$fname"
-path="/var/opt/mssql/backup/$fname"
-
-read -r -p "SarfiyumDB '$BAK' ile DEĞİŞTİRİLECEK. Devam? (evet/hayır) " ans
-[ "$ans" = "evet" ] || { rm -f "$DEPLOY_DIR/backups/$fname"; echo "İptal."; exit 1; }
-
-# Yedeğin içindeki mantıksal dosya adları (veri = D, log = L).
-list="$(sql -h -1 -W -s '|' -Q "SET NOCOUNT ON; RESTORE FILELISTONLY FROM DISK = N'$path'")"
-data_name="$(echo "$list" | awk -F'|' '$3=="D"{print $1; exit}')"
-log_name="$(echo "$list"  | awk -F'|' '$3=="L"{print $1; exit}')"
-[ -n "$data_name" ] && [ -n "$log_name" ] || { echo "Yedek okunamadı:"; echo "$list"; exit 1; }
+if [ "${2:-}" != "--yes" ]; then
+    read -r -p "Sarfiyum veritabanı '$DUMP' ile DEĞİŞTİRİLECEK. Devam? (evet/hayır) " ans
+    [ "$ans" = "evet" ] || { echo "İptal."; exit 1; }
+fi
 
 cd "$DEPLOY_DIR"
-docker compose stop app
-sql -Q "IF DB_ID('SarfiyumDB') IS NOT NULL ALTER DATABASE [SarfiyumDB] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-RESTORE DATABASE [SarfiyumDB] FROM DISK = N'$path' WITH REPLACE, RECOVERY,
-  MOVE N'$data_name' TO N'/var/opt/mssql/data/SarfiyumDB.mdf',
-  MOVE N'$log_name'  TO N'/var/opt/mssql/data/SarfiyumDB_log.ldf';
-ALTER DATABASE [SarfiyumDB] SET MULTI_USER;"
-docker compose start app
-rm -f "$DEPLOY_DIR/backups/$fname"
+docker compose up -d postgres
+for i in $(seq 1 30); do
+    docker exec sarfiyum_postgres pg_isready -U sarfiyum -d postgres >/dev/null 2>&1 && break
+    sleep 2
+done
+
+app_was_running=0
+if docker ps --format '{{.Names}}' | grep -qx sarfiyum_backend; then
+    app_was_running=1
+    docker compose stop app
+fi
+
+psql() { docker exec -i sarfiyum_postgres psql -U sarfiyum -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
+psql -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='sarfiyum' AND pid <> pg_backend_pid();" >/dev/null
+psql -c "DROP DATABASE IF EXISTS sarfiyum;"
+psql -c "CREATE DATABASE sarfiyum OWNER sarfiyum;"
+docker exec -i sarfiyum_postgres pg_restore -U sarfiyum -d sarfiyum --no-owner --role=sarfiyum --exit-on-error < "$DUMP"
+
+docker exec sarfiyum_postgres psql -U sarfiyum -d sarfiyum -c \
+  'SELECT (SELECT count(*) FROM "Tenants") AS firma, (SELECT count(*) FROM "TenantProducts") AS urun, (SELECT count(*) FROM "AspNetUsers") AS kullanici;'
+
+if [ "$app_was_running" -eq 1 ]; then docker compose start app; fi
 echo "Geri yükleme tamam. Backend logu: docker logs -f sarfiyum_backend"

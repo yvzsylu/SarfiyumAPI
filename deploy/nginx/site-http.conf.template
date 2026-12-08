@@ -1,0 +1,18 @@
+# Sertifikası HENÜZ alınmamış bir Sarfiyum sitesi: yalnızca Let's Encrypt doğrulamasına cevap verir.
+# Sertifika alınınca render-sites.sh bunun yerine site.conf.template'i kullanır.
+# Elle düzenlemeyin; şablonu değiştirin.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __SERVER_NAMES__;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/sarfiyum-acme;
+        default_type text/plain;
+    }
+
+    location / {
+        return 404;
+    }
+}

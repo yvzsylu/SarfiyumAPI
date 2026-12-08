@@ -1,6 +1,10 @@
 # Sarfiyum production stack — sunucuda /opt/sarfiyum/docker-compose.yml olarak çalışır.
 # Bu dosya repodan her deploy'da sunucuya kopyalanır (deploy/deploy.sh); sunucuda elle
 # DÜZENLEMEYİN, değişikliği repoda yapın. Sırlar /opt/sarfiyum/.env içindedir (git'te değil).
+#
+# Sunucu PAYLAŞIMLIDIR (başka siteler de çalışıyor): 80/443 sunucudaki (host) nginx'tedir.
+# Bu stack hiçbir portu dışarı açmaz; app yalnızca 127.0.0.1:5080'den host nginx'e görünür,
+# PostgreSQL ise yalnızca compose ağında erişilebilir.
 
 name: sarfiyum
 
@@ -11,27 +15,25 @@ x-logging: &default-logging
     max-file: "5"
 
 services:
-  mssql:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sarfiyum_mssql
+  postgres:
+    image: postgres:17-alpine
+    container_name: sarfiyum_postgres
     restart: always
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: "Express"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?.env içinde MSSQL_SA_PASSWORD yok}
-      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-2048}
+      POSTGRES_DB: sarfiyum
+      POSTGRES_USER: sarfiyum
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env içinde POSTGRES_PASSWORD yok}
       TZ: Europe/Istanbul
     volumes:
-      - mssql-data:/var/opt/mssql
-      - ./backups:/var/opt/mssql/backup
+      - pg-data:/var/lib/postgresql/data
     networks: [sarfiyum-net]
     logging: *default-logging
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null"]
-      interval: 15s
-      timeout: 10s
+      test: ["CMD-SHELL", "pg_isready -U sarfiyum -d sarfiyum"]
+      interval: 10s
+      timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 20s
 
   app:
     # İmaj sunucuda, GitHub Actions self-hosted runner tarafından build edilir.
@@ -39,43 +41,28 @@ services:
     container_name: sarfiyum_backend
     restart: always
     depends_on:
-      mssql:
+      postgres:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:5080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
       TZ: Europe/Istanbul
-      ConnectionStrings__Default: "Server=sarfiyum_mssql,1433;Database=SarfiyumDB;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      ConnectionStrings__Default: "Host=sarfiyum_postgres;Port=5432;Database=sarfiyum;Username=sarfiyum;Password=${POSTGRES_PASSWORD}"
       Jwt__Key: ${JWT_KEY:?.env içinde JWT_KEY yok}
       # Seed admin şifresi; boşsa app admin şifresine dokunmaz (yalnızca uyarı loglar).
       SeedAdmin__Password: ${SEED_ADMIN_PASSWORD:-}
       Database__MigrateOnStartup: "true"
     volumes:
-      # Firma logoları. Container yeniden oluşturulunca kaybolmasın diye host'ta tutulur.
+      # Firma logoları. Container yeniden oluşturulunca kaybolmasın diye host'ta tutulur;
+      # host nginx de /uploads/ isteklerini doğrudan bu klasörden verir.
       - ./uploads:/app/wwwroot/uploads
     networks: [sarfiyum-net]
     logging: *default-logging
 
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: sarfiyum_nginx
-    restart: always
-    depends_on: [app]
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/snippets:/etc/nginx/snippets:ro
-      - ./nginx/sites-enabled:/etc/nginx/sites-enabled:ro
-      - ./web:/usr/share/nginx/sarfiyum:ro
-      - ./uploads:/usr/share/nginx/uploads:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-    networks: [sarfiyum-net]
-    logging: *default-logging
-
 volumes:
-  mssql-data:
+  pg-data:
 
 networks:
   sarfiyum-net:
