@@ -57,7 +57,7 @@ SarfiyumAPI.Entity   → ⚠️ BOŞ / ÖLÜ PROJE (sadece Class1.cs)
 ```
 
 ### Ana teknolojiler
-.NET 8 · EF Core 8 (SQL Server) · ASP.NET Identity · JWT Bearer · SignalR · Coravel (scheduler) · SocketIOClient 3.1.2 · MailKit · IMemoryCache · Swashbuckle
+.NET 8 · EF Core 8 (**PostgreSQL**, Npgsql — 2026-12-08'e kadar SQL Server) · ASP.NET Identity · JWT Bearer · SignalR · Coravel (scheduler) · SocketIOClient 3.1.2 · MailKit · IMemoryCache · Swashbuckle
 
 ### İstek akışı
 ```
@@ -288,62 +288,84 @@ aynı `SubscriptionEndDate` filtresini uygular, yani aboneliği biten tenant'ın
 
 ## 5. DEPLOY HATTI
 
-> **2026-12-08'de yeni sunucuya taşındı: `130.61.19.201` (Ubuntu).** Eski sunucu ve eski
-> harici SQL Server (`212.87.221.91`) kapandı, erişim yok. ⚠️ **Canlı veritabanı kaybedildi, yedeği yoktu.**
-> Yeni sunucu, geliştirici makinesindeki eski yerel kopyadan (`.\SQLEXPRESS` → `SarfiyumDB`, Aralık 2025)
-> başlatıldı: yalnızca Çil Çil Altın (35 ürün) + Deneme Holding (19 ürün), 3 kullanıcı. Altın Köşe,
-> mobil müşteri hesapları ve abonelik geçmişi yeniden girilmelidir. Yedek dosyası: `C:\Users\Public\SarfiyumYedek\SarfiyumDB.bak`. Sunucu yapılandırmasının TAMAMI
-> artık repoda: `deploy/`. Sunucuda elle dosya düzenlenmez; değişiklik repoda yapılır, deploy taşır.
+> **2026-12-08'de yeni sunucuya taşındı: `130.61.19.201` (Ubuntu 24.04, **ARM64 / aarch64**, 11 GB RAM).**
+> Eski sunucu ve eski harici SQL Server (`212.87.221.91`) kapandı, erişim yok. ⚠️ **Canlı veritabanı kaybedildi, yedeği yoktu.**
+> Veri, geliştirici makinesindeki eski yerel kopyadan (`.\SQLEXPRESS` → `SarfiyumDB`, Aralık 2025) taşındı:
+> yalnızca Çil Çil Altın (35 ürün) + Deneme Holding (19 ürün), 3 kullanıcı. Altın Köşe, mobil müşteri
+> hesapları ve abonelik geçmişi yeniden girilmelidir. Yedek: `C:\Users\Public\SarfiyumYedek\SarfiyumDB.bak`.
+>
+> **Sunucu ARM olduğu için SQL Server çalışmaz → veritabanı PostgreSQL'e taşındı (§5.6).**
+> **Sunucu PAYLAŞIMLIDIR:** aynı makinede `yavuzsoylu.com`, `play.yavuzsoylu.com`, `status.yavuzsoylu.com`
+> (+ kendi Postgres'i, Beszel) çalışır. 80/443 **host nginx**'tedir (1.24), sertifikalar host certbot'undadır.
+> Sarfiyum yalnızca `sarfiyum*` adlı dosyalara/container'lara dokunur; nginx'in genel ayarlarına dokunmaz.
+> Sunucu yapılandırmasının TAMAMI repoda: `deploy/`. Sunucuda elle dosya düzenlenmez.
 
 ```
 SarfiyumUI push (master/main)
       └─► .github/workflows/trigger.yml  ── workflow_dispatch (secrets.GH_PAT) ──►
 SarfiyumAPI push (master/main) / elle "Run workflow"
-      └─► .github/workflows/deploy.yml   runs-on: [self-hosted, sarfiyum]  (runner SUNUCUDA)
+      └─► .github/workflows/deploy.yml   runs-on: [self-hosted, sarfiyum]  (runner SUNUCUDA, github-runner kullanıcısı)
              1. API checkout + SarfiyumUI checkout (secrets.GH_PAT) → ./SarfiyumUI
              2. bash deploy/deploy.sh
-                a. docker build → sarfiyum-app:<sha>  (Angular + .NET multi-stage, sunucuda)
-                b. deploy/ içeriği → /opt/sarfiyum (compose, nginx, scriptler), site'lar render
+                a. docker build → sarfiyum-app:<sha>  (Angular + .NET multi-stage, sunucuda, arm64)
+                b. deploy/ içeriği → /opt/sarfiyum, nginx/sites/ render edilir
                 c. eski latest → sarfiyum-app:previous, yeni imaj → latest
-                d. docker compose up -d mssql app  (app açılışta migration uygular)
-                e. sağlık kontrolü (3 dk) — başarısızsa OTOMATİK previous'a döner, job kırmızı
-                f. wwwroot → /opt/sarfiyum/web (rsync, index.html en son), nginx -t && reload
+                d. docker compose up -d postgres app  (app açılışta migration uygular)
+                e. sağlık kontrolü: curl 127.0.0.1:5080 (3 dk) — başarısızsa OTOMATİK previous'a döner, job kırmızı
+                f. wwwroot → /opt/sarfiyum/web (rsync, index.html en son)
+                g. sudo sarfiyum-nginx-apply → host nginx'e kur, nginx -t, reload (hata → eski dosyalar geri)
 ```
 
-- Docker Hub, SSH ve `DOCKERHUB_*` / `SSH_*` secret'ları **artık kullanılmıyor**. Tek secret: `GH_PAT` (API reposunda UI checkout'u, UI reposunda tetikleme için).
-- `sarfiyum_mobile` için pipeline yok/gerekmiyor: uygulama `https://sarfiyum.com` adresine bağlanıyor, DNS yönlendirmesi yeterli.
-- Migration'lar artık **otomatik**: `Database__MigrateOnStartup=true` (yalnızca compose'ta). §14.2'deki elle migration adımı yeni sunucuda gerekmez. ⚠️ Bu yüzden migration'lar **eklemeli** yazılmaya devam etmeli; kırıcı bir migration deploy ile doğrudan canlıya uygulanır.
-- nginx yeniden başlatılmıyor, `reload` ediliyor → deploy sırasında kesinti yok (eski §5.3 takip işi kapandı).
+- Docker Hub, SSH ve `DOCKERHUB_*` / `SSH_*` secret'ları **artık kullanılmıyor** (repoda hâlâ duruyorlar, silinebilir). Tek secret: `GH_PAT` (API reposunda UI checkout'u, UI reposunda tetikleme için).
+- `sarfiyum_mobile` için pipeline yok/gerekmiyor: uygulama `https://sarfiyum.com` adresine bağlanıyor, DNS yönlendirmesi yeterli. Mobil uygulama veritabanını görmez; PostgreSQL geçişi için **yeni mobil sürüm gerekmez**.
+- Migration'lar **otomatik**: `Database__MigrateOnStartup=true`. ⚠️ Migration'lar **eklemeli** yazılmaya devam etmeli; kırıcı bir migration deploy ile doğrudan canlıya uygulanır.
+- nginx yeniden başlatılmıyor, `reload` ediliyor → deploy sırasında kesinti yok. Yalnızca app container'ı yeniden oluşturulurken birkaç saniyelik 502 olabilir.
 
 ### 5.1 Sunucu yapılandırması (`/opt/sarfiyum`)
 
-| Repo dosyası | Ne yapar |
-|---|---|
-| `deploy/docker-compose.yml` | `mssql` (SQL Server 2022 **Express**, named volume `mssql-data`, healthcheck), `app` (`sarfiyum_backend`), `nginx` (`sarfiyum_nginx`, 80/443). Log rotation (D1) dahil. |
-| `deploy/nginx/nginx.conf` | `http {}`: D2 (10M), D3 (resolver), D4 (map), D7 (limit zone'lar), TLS, bilinmeyen host'a `444`. |
-| `deploy/nginx/snippets/sarfiyum-app.conf` | Üç domainin ortak location'ları: `/uploads/` (`^~`), D9 cache başlıkları, SPA fallback, `/api/`, `/api/public/` (rate limit), `/goldhub`, **`/publichub` (D8)**. |
-| `deploy/nginx/site.conf.template` + `deploy/domains.txt` | Her domain satırı için 80→443 + TLS server bloğu. Yalnızca **sertifikası alınmış** domainler etkinleşir (`nginx/certs.txt`). |
-| `deploy/setup-server.sh` | Bir kerelik kurulum (root, idempotent): Docker, swap, Oracle iptables 80/443, `github-runner` kullanıcısı, `.env` (rastgele SA şifresi + JWT key), Let's Encrypt (standalone, nginx'i hook ile durdurup başlatır; `certbot.timer` yeniler), runner, günlük yedek cron'u. |
-| `deploy/deploy.sh` | Workflow'un çalıştırdığı deploy (yukarıdaki a–f). |
-| `deploy/backup-db.sh` / `restore-db.sh` | Gece 03:30 tam yedek → `/opt/sarfiyum/backups` (7 gün). Restore `.bak`'ı mevcut DB'nin üzerine yazar. |
+| Repo dosyası | Sunucuda | Ne yapar |
+|---|---|---|
+| `deploy/docker-compose.yml` | `/opt/sarfiyum/` | `postgres` (`sarfiyum_postgres`, postgres:17-alpine, volume `sarfiyum_pg-data`, TCP healthcheck, port **dışarı açık değil**), `app` (`sarfiyum_backend`, yalnızca **`127.0.0.1:5080`**). Log rotation (D1) dahil. nginx container'ı **yok**. |
+| `deploy/nginx/sarfiyum-http.conf` | `/etc/nginx/conf.d/sarfiyum.conf` | `http {}` seviyesi: D4 map'i ve D7 limit zone'ları. Hepsi `sarfiyum_` önekli: `status.yavuzsoylu.com` zaten `$connection_upgrade` tanımlıyor, aynı ad çakışırdı. |
+| `deploy/nginx/snippets/sarfiyum-app.conf` | `/etc/nginx/snippets/` | Üç domainin ortak location'ları: D2 (10M), `/uploads/` (`^~`, doğrudan diskten), D9 cache başlıkları, SPA fallback (`/opt/sarfiyum/web`), `/api/`, `/api/public/` (rate limit), `/goldhub`, **`/publichub` (D8)** → `127.0.0.1:5080`. |
+| `deploy/nginx/site.conf.template` | `/etc/nginx/sites-available/sarfiyum-<domain>.conf` | Sertifikası olan domain: 80 (ACME + 301) ve 443 TLS. nginx 1.24 olduğu için `listen 443 ssl http2` (`http2 on;` 1.25.1+ ister). |
+| `deploy/nginx/site-http.conf.template` | aynı yer | Sertifikası **olmayan** domain: yalnızca ACME doğrulaması, gerisi 404. |
+| `deploy/domains.txt` + `render-sites.sh` | `/opt/sarfiyum/nginx/sites/` | Her satır için yukarıdaki iki şablondan birini seçer (`nginx/certs.txt`'e göre). |
+| `deploy/sarfiyum-nginx-apply.sh` | **`/usr/local/sbin/sarfiyum-nginx-apply`** (root'a ait) | `/opt/sarfiyum/nginx`'teki dosyaları host nginx'e kurar → `nginx -t` → reload. Test başarısızsa önceki Sarfiyum dosyalarını geri koyar ve **reload yapmaz**: diğer siteler etkilenmez. `github-runner` yalnızca bunu sudo ile çalıştırabilir (`/etc/sudoers.d/sarfiyum`). Repodaki sürüm değişirse `setup-server.sh` yeniden çalıştırılmalı (runner root'un dosyasını değiştiremez). |
+| `deploy/setup-server.sh` | `/opt/sarfiyum/` | Kurulum (root, idempotent). x86_64 ve ARM64. Docker, swap (yalnızca RAM < 8 GB ise), iptables 80/443 (eksikse), `github-runner`, `.env`, nginx yardımcısı + sudoers, Let's Encrypt (**webroot** `/var/www/sarfiyum-acme`, nginx durdurulmaz; yenilemede `systemctl reload nginx`), runner, günlük yedek cron'u. `--certs` yalnızca sertifika + nginx adımını çalıştırır. |
+| `deploy/deploy.sh` | `/opt/sarfiyum/` | Workflow'un çalıştırdığı deploy (yukarıdaki a–g). |
+| `deploy/backup-db.sh` / `restore-db.sh` | `/opt/sarfiyum/` | Gece 03:30 `pg_dump -Fc` → `/opt/sarfiyum/backups/sarfiyum_*.dump` (7 gün, root 700). Restore: DB'yi silip `.dump`'tan yeniden oluşturur (`--yes` ile sorusuz). |
 
-- Sırlar `/opt/sarfiyum/.env` dosyasında durur (`MSSQL_SA_PASSWORD`, `JWT_KEY`, `SEED_ADMIN_PASSWORD`, `MSSQL_MEMORY_LIMIT_MB`). Dosya git'te yok, izni `chmod 600`.
-- Var olan bir `.env`'de `SEED_ADMIN_PASSWORD` yoksa `setup-server.sh` yeniden çalıştırıldığında eklenir. Admin şifresini görmek için: `sudo grep SEED_ADMIN_PASSWORD /opt/sarfiyum/.env`.
-- Logolar: `/opt/sarfiyum/uploads` (app'e ve nginx'e bind mount) → container yenilense de kalır.
+- Sırlar `/opt/sarfiyum/.env` dosyasında durur (`POSTGRES_PASSWORD`, `JWT_KEY`, `SEED_ADMIN_PASSWORD`). Dosya git'te yok, izni `600`, sahibi `github-runner`. `setup-server.sh` yalnızca **eksik** değişkeni ekler, var olana dokunmaz.
+- Admin (`yvzsylu`) şifresi: `sudo grep SEED_ADMIN_PASSWORD /opt/sarfiyum/.env`. Ortam değişkeni doluyken doğruluk kaynağıdır (G4): panelden değiştirilen şifre restart'ta geri döner.
+- Logolar: `/opt/sarfiyum/uploads` (app'e bind mount, host nginx doğrudan okur) → container yenilense de kalır.
 - Datshop ücretsiz planı anahtarsız olduğu için `SocketServer__Key` gerekmez.
-- ⚠️ SQL Server imajı yalnızca **x86_64** çalışır; Oracle ARM (Ampere) instance'ta kurulum script'i durur. Express sınırları: DB başına 10 GB, ~1.4 GB buffer pool.
-- ⚠️ Yedekler aynı diskte. Sunucu kaybına karşı ara sıra `scp` ile dışarı alınmalı.
+- ⚠️ `github-runner` `docker` grubunda; bu pratikte root yetkisi demektir. Sunucu paylaşımlı olduğu için runner yalnızca bu repoya bağlıdır ve yalnızca `master`/`main` push'u ya da elle tetikleme ile çalışır.
+- ⚠️ Yedekler aynı diskte. Sunucu kaybına karşı ara sıra dışarı alınmalı: `scp ubuntu@130.61.19.201:/opt/sarfiyum/backups/...` (root 700 olduğu için önce `sudo cp` ile ev dizinine).
+- Kurulum öncesi host nginx'in yedeği: `/root/nginx-backup-202612081617.tgz`.
 
-#### İlk kurulum (yapılacaklar sırası)
+#### Kurulum durumu (2026-12-08)
 
-1. **Oracle konsolu:** instance'ın VCN Security List'ine TCP **80** ve **443** ingress (0.0.0.0/0).
-2. **DNS:** `sarfiyum.com`, `www.sarfiyum.com`, `portal.cilcilaltin.com`, `portal.altinkosenadirkuyumculuk.com` A kaydı → `130.61.19.201`.
-3. **GitHub:** SarfiyumAPI → Settings → Actions → Runners → *New self-hosted runner* → Linux → komuttaki `--token` değerini kopyala (1 saat geçerli).
-4. Lokalden: `scp -r deploy ubuntu@130.61.19.201:~/sarfiyum-deploy`
-5. Sunucuda: `sudo bash ~/sarfiyum-deploy/setup-server.sh --email <eposta> --runner-token <token>`
-6. GitHub → SarfiyumAPI → Actions → **Sarfiyum Deploy** → *Run workflow* (veya master'a push).
-7. Eski veriler varsa: `sudo /opt/sarfiyum/restore-db.sh /yol/SarfiyumDB.bak`. Yoksa DB seed'le (66 katalog + admin) boş başlar.
-8. DNS'i sonradan yönlenen domain için: `sudo /opt/sarfiyum/setup-server.sh --email <eposta>` (yalnızca eksik sertifikayı alır).
+| # | Adım | Durum |
+|---|---|---|
+| 1 | Oracle Security List 80/443 | ✅ Zaten açık (sunucu başka siteleri de yayınlıyor), iptables'ta da açık |
+| 2 | `setup-server.sh --runner-token` | ✅ Çalıştırıldı: `/opt/sarfiyum`, `.env`, nginx yardımcısı + sudoers, runner (`sarfiyum-prod`, etiket `sarfiyum`, servis olarak), yedek cron'u. nginx'e 3 domain için yalnızca-ACME blokları kuruldu; diğer siteler doğrulandı (200) |
+| 3 | Veri | ✅ `restore-db.sh` ile yüklendi: 2 firma, 54 ürün, 3 kullanıcı, 3 rol, 66 katalog (§5.6) |
+| 4 | İlk deploy (imaj build + app) | ⏳ Bekliyor |
+| 5 | **DNS** (`sarfiyum.com` + `www`, iki portal) → `130.61.19.201` | ⏳ **Alan adı yenilemesi bekleniyor.** 2026-12-08'de `sarfiyum.com` hiç çözülmüyordu |
+| 6 | Sertifika: `sudo /opt/sarfiyum/setup-server.sh --certs` | ⏳ DNS'ten sonra. Host'ta certbot hesabı var, `--email` gerekmez |
+| 7 | `master`'a merge (`chore/repo-health` + `feat/postgres-arm-deploy`) | ⏳ Kullanıcı kararıyla bekletiliyor |
+
+#### Sıfırdan kurulum (sunucu kaybolursa)
+
+1. **Oracle konsolu:** VCN Security List'e TCP **80** ve **443** ingress (0.0.0.0/0).
+2. **DNS:** `sarfiyum.com`, `www.sarfiyum.com`, `portal.cilcilaltin.com`, `portal.altinkosenadirkuyumculuk.com` A kaydı → sunucu IP'si (farklıysa `PUBLIC_IP=... setup-server.sh`).
+3. **Runner token:** `gh api -X POST repos/yvzsylu/SarfiyumAPI/actions/runners/registration-token --jq .token` (1 saat geçerli).
+4. Lokalden: `scp -r deploy ubuntu@<ip>:~/sarfiyum-deploy`
+5. Sunucuda: `sudo bash ~/sarfiyum-deploy/setup-server.sh --runner-token <token> [--email <eposta>]` (host'ta nginx kurulu olmalı).
+6. Veri: `sudo /opt/sarfiyum/restore-db.sh /yol/sarfiyum_*.dump --yes`. Yoksa DB, ilk açılışta seed'le (66 katalog + 3 rol + admin) boş başlar.
+7. GitHub → SarfiyumAPI → Actions → **Sarfiyum Deploy** → *Run workflow* (veya master'a push).
+8. DNS'i sonradan yönlenen domain için: `sudo /opt/sarfiyum/setup-server.sh --certs`.
 
 ### 5.5 CI ve Dependabot (2026-12-08)
 
@@ -354,6 +376,39 @@ SarfiyumAPI push (master/main) / elle "Run workflow"
 
 > ⚠️ Dependabot PR'ları `master`'ı hedefler; **merge etmek canlıya deploy etmektir.** CI yeşil olsa bile merge bir bakım işi gibi ele alınmalı.
 > Henüz test projesi yok; CI şu an yalnızca "derleniyor mu" kontrolü yapıyor.
+
+### 5.6 PostgreSQL'e geçiş (2026-12-08, `feat/postgres-arm-deploy`)
+
+**Neden:** yeni sunucu ARM64; Microsoft SQL Server Docker imajı yalnızca x86_64 çalışır (Azure SQL Edge'in
+desteği Eylül 2025'te bitti). Mobil ve web istemciler DB'yi görmediği için **istemci tarafında değişiklik yok**.
+
+| Konu | Karar |
+|---|---|
+| Provider | `Npgsql.EntityFrameworkCore.PostgreSQL` 8.0.11 (`SarfiyumAPI` ve `SarfiyumAPI.Data`). `UseSqlServer` → `UseNpgsql`. |
+| Migration'lar | SQL Server zinciri (22 migration) silindi, yerine tek **`InitialPostgres`**. Eski zincir git geçmişinde. |
+| `DateTime` | `Npgsql.EnableLegacyTimestampBehavior = true` (`Program.cs` ve `AppDbContext` statik kurucusu): `timestamp without time zone`, Kind'a bakılmaz → SQL Server `datetime2` ile aynı anlam. Kapalı olsaydı `DateTime.Now`/Unspecified yazan her yer hata verirdi. |
+| Büyük/küçük harf | PostgreSQL karşılaştırmaları büyük/küçük harfe duyarlı. Kodda etkilenen sorgu yok: Identity `Normalized*` kolonlarını kullanıyor, `PublicSlug` `ToLower()` ile karşılaştırılıyor, `SourceKey` eşleşmesi bellekte. **Yeni sorgu yazarken dikkat:** `==` ve `Contains` artık duyarlı; gerekirse `EF.Functions.ILike`. |
+| `Viewer` rolü | Artık **seed**'de (sabit Id). Eskiden yalnızca elle oluşturuluyordu; yedekteki DB'de yoktu, yani boş kurulan bir DB'de mobil müşteri hesabı (`ViewerAccountService`) açılamazdı. |
+| **M18 kapandı** | `SystemCatalog` seed'inin Id'si `SourceKey`'den (MD5 → GUID) türetiliyor, `CreatedAt` sabit. Model artık deterministik: boş bir deneme migration'ı **hiçbir işlem** üretmiyor (doğrulandı). |
+| Lokal geliştirme | `appsettings.Development.json` → lokal Postgres container'ı (§6). SQLEXPRESS artık kullanılmıyor. |
+
+**Veri taşıma (yapıldı):** `SarfiyumDB.bak` lokal SQL Server'a kopya olarak yüklendi, eski (SQL Server) migration'larla
+son şemaya getirildi, tek seferlik bir kopyalayıcıyla `InitialPostgres` şemasına aktarıldı (17 tablonun tamamı
+birebir, kolon uyuşmazlığı yok). `SystemCatalogs` kaynaktan alınmadı (seed'in sabit Id'li 66 satırı korundu;
+54 ürünün `SourceKey`'inin tamamı katalogda). Rollere seed'deki `Viewer` eklendi. Sonuç `pg_dump` ile sunucuya
+yüklendi (§5.1, adım 3).
+
+**Taşıma sırasında bulunan iki veri sorunu:**
+
+| # | Sorun | Ne yapıldı |
+|---|---|---|
+| V1 | **54 ürünün tamamında `ShowOnWeb = ShowOnMobile = false`.** `addshowonwebandmobile` migration'ı kolonları `defaultValue: false` ile ekliyordu; entity varsayılanı ise `true`. Yedek bu migration'dan önce alındığı için her şey gizli kaldı → hiçbir istemci fiyat görmüyordu. | Taşınan veride ikisi de `true` yapıldı (özellik öncesi davranış). |
+| V2 | **Çil Çil Altın'ın aboneliği 2026-01-02'de bitmiş** (`SubscriptionEndDate`). Abonelik yayında da kontrol edildiği için (§10.4) bu firmanın kullanıcıları fiyat göremez. Deneme Holding'de bitiş tarihi boş. | ⏳ **Kullanıcı kararı bekliyor.** Admin panelinden uzatılabilir. |
+
+**Doğrulama (lokal):** Development (mock) ile giriş, `/goldhub` snapshot + delta, `/publichub`, logout ✅.
+Production modunda taşınan veriyle: gerçek Datshop ücretsiz akışı (183 sembol), admin girişi
+(`SeedAdmin__Password`), yanlış şifre 401, `/api/public/tenant/{slug}` 200, `/publichub` → Çil Çil'in 35
+ürünü gerçek gecikmeli fiyatlarla ✅.
 
 ### 5.2 BULGULAR — ALTYAPI (sunucu tarafı, kod değil)
 
@@ -429,7 +484,7 @@ satırları görülür; değerler trafiğe bakılarak ayarlanmalıdır.
 ### 5.3 Takip işleri (sunucu değişikliği sonrası)
 
 - ~~**`deploy.yml` sadeleştirmesi**~~ → ✅ 2026-12-08: yeni `deploy.sh` nginx'i yalnızca `reload` ediyor. Eski not: D3 çözüldüğü için nginx'in her deploy'da yeniden başlatılmasına gerek kalmadı. `docker restart sarfiyum_nginx` → `docker exec sarfiyum_nginx nginx -s reload` yapılabilir veya tamamen kaldırılabilir. Bu, deploy sırasında **portfolio ve eventmoments dahil tüm sitelerdeki** kısa kesintiyi ortadan kaldırır. Henüz yapılmadı — repoyu (workflow dosyasını) değiştireceği için ayrı ele alınacak.
-- 2026-12-08: **D8** (`/publichub`) ve **D7** (rate limiting) yeni sunucunun nginx yapılandırmasında (`deploy/nginx/`) **uygulandı**. **D6** kısmen: `mssql`'de healthcheck var, deploy sonrası app sağlık kontrolü var; resource limit yok.
+- 2026-12-08: **D8** (`/publichub`) ve **D7** (rate limiting) yeni sunucunun nginx yapılandırmasında (`deploy/nginx/`) **uygulandı**. **D6** kısmen: `postgres`'te healthcheck var, deploy sonrası app sağlık kontrolü var; resource limit yok.
 
 ---
 
@@ -446,13 +501,24 @@ dotnet ef migrations add <Ad> -p SarfiyumAPI.Data -s SarfiyumAPI
 dotnet ef database update  -p SarfiyumAPI.Data -s SarfiyumAPI
 ```
 
+**Lokal veritabanı PostgreSQL'dir** (2026-12-08'den beri, §5.6). Bir kez başlatılır:
+
+```bash
+docker run -d --name sarfiyum-pg-dev -p 5433:5432 -e POSTGRES_PASSWORD=dev \
+  -e POSTGRES_DB=sarfiyum_local -v sarfiyum-pg-dev:/var/lib/postgresql/data postgres:17-alpine
+```
+
+Development'ta `Database:MigrateOnStartup` açıktır: `dotnet run` şemayı kurar, `DevDataSeeder` test verisini ekler.
+Yeni migration ürettikten sonra **boş bir deneme migration'ı üretip Up/Down'un boş olduğunu kontrol edin**:
+seed'e rastgele değer (`Guid.NewGuid()`, `DateTime.UtcNow`) girerse her migration veri silip yeniden ekler (M18).
+
 ### Sırlar ve yerel ayarlar (2026-12-08)
 
 `appsettings.json`'da `ConnectionStrings:Default` ve `Jwt:Key` **boştur**. Bunlar eksikse ya da JWT anahtarı 32 byte'tan kısaysa uygulama açılışta anlaşılır bir hatayla durur.
 
 | Ayar | Lokal (Development) | Sunucu (Production) |
 |---|---|---|
-| `ConnectionStrings:Default` | `appsettings.Development.json` (yerel SQLEXPRESS, sır içermez) | `ConnectionStrings__Default` (compose, `.env`'deki SA şifresiyle) |
+| `ConnectionStrings:Default` | `appsettings.Development.json` (lokal Postgres container'ı, sır içermez) | `ConnectionStrings__Default` (compose, `.env`'deki `POSTGRES_PASSWORD` ile) |
 | `Jwt:Key` | **`dotnet user-secrets`** | `Jwt__Key` (`.env` → `JWT_KEY`) |
 | `SeedAdmin:Password` | gerekmez (boşsa hiçbir şey yapılmaz) | `SeedAdmin__Password` (`.env` → `SEED_ADMIN_PASSWORD`) |
 | `SocketServer:Key` | gerekmez (mock) | gerekmez, ücretsiz plan anahtarsız. Ücretli plana dönülürse `SocketServer__Key` |
@@ -560,7 +626,7 @@ Yayın hattının ayrıntılı akışı artık **varsayılan olarak yazılmaz**.
 | M9 | `IRepository<T>` `IQueryable` döndürüyor → servisler `Include`/`AnyAsync`/`MaxAsync` için doğrudan EF Core'a bağımlı. Soyutlama fayda sağlamıyor, sadece bir katman ekliyor. |
 | M10 | `TenantController.CreateWithUser` **transaction kullanmıyor**; manuel rollback var ama `TenantService.DeleteAsync` soft-delete olduğu için seed edilmiş kategori/ürünler ortada kalır. |
 | M11 | `DashboardService.MonthlyRevenue` **string'e göre sıralanıyor** (`"10/2025" < "2/2026"`) → grafik sırası yanlış. 6 aylık ödeme kaydı RAM'e çekilip gruplanıyor. |
-| **M18** | **Seed kayıtları sabit `Id` taşımıyor → her migration katalog verisini siliyor.** `EntityBase.Id` varsayılanı `Guid.NewGuid()` olduğu için `SystemCatalog` seed'i her model derlemesinde yeni GUID'ler üretiyor; EF bunu "satırlar değişti" sanıp **66 satırı silip yeniden ekliyor.** Üretilen her migration'da mevcut (2026-08-15'teki `publicfeedsettings` migration'ı ham hâliyle **56 KB**'tı ve 132 `DeleteData` içeriyordu; el ile sadeleştirildi). Canlıda gereksiz veri churn'ü ve `dotnet ef`'in *"may result in the loss of data"* uyarısı demek. **Çözüm:** seed kayıtlarına sabit `Id` vermek. |
+| **M18** | **Seed kayıtları sabit `Id` taşımıyor → her migration katalog verisini siliyor.** `EntityBase.Id` varsayılanı `Guid.NewGuid()` olduğu için `SystemCatalog` seed'i her model derlemesinde yeni GUID'ler üretiyor; EF bunu "satırlar değişti" sanıp **66 satırı silip yeniden ekliyor.** Üretilen her migration'da mevcut (2026-08-15'teki `publicfeedsettings` migration'ı ham hâliyle **56 KB**'tı ve 132 `DeleteData` içeriyordu; el ile sadeleştirildi). Canlıda gereksiz veri churn'ü ve `dotnet ef`'in *"may result in the loss of data"* uyarısı demek. **Çözüm:** seed kayıtlarına sabit `Id` vermek. → ✅ **2026-12-08'de kapandı** (§5.6): Id `SourceKey`'den türetiliyor, `CreatedAt` sabit. |
 | M12 | `ExpirationJob` `TimeZoneInfo.Local` kullanıyor; container'da `TZ` set edilmemişse UTC'ye düşer → "gece 00:00" beklentisi 3 saat kayar. |
 | M13 | Claim isimleri tutarsız: token'a `tenantId` (küçük t) yazılıyor, kodda `FindFirst("TenantId")` (büyük T) okunuyor. .NET claim araması case-insensitive olduğu için çalışıyor ama kırılgan. Aynı şekilde `Jwt:Key` vs `JWT:Key`. |
 | ~~M14~~ | ~~`GoldHub` `OnDisconnectedAsync` override etmiyor~~ → ✅ **2026-08-15'te kapatıldı (Adım 3).** `OnDisconnectedAsync` bağlantıyı `IHubConnectionRegistry`'den düşürüyor ve **yapması gereken tek şey bu.** ⚠️ **Önceki not düzeltildi:** burada "kalan iş" olarak yazılan *"`UserActiveSession` tablosu da güncellenmeli"* maddesi **yanlış bir hedefti.** `UserActiveSession` "bu kullanıcının bu istemci tipindeki oturumu hangi cihazda" bilgisini tutar; hub bağlantısı ise sayfa yenilemede, ağ dalgalanmasında veya mobil uygulamanın arka plana atılmasında rutin olarak kopar. Bağlantı koptu diye satırı silmek **tek cihaz kuralını bozardı** — kullanıcı sayfayı yenilediğinde oturumu düşerdi. Satırın silinmesi gereken tek yer çıkıştır ve orası G10 ile çözüldü. |
@@ -822,6 +888,7 @@ ve üç repoda UI demek, sonradan dönmek maliyetli.
 | 2026-12-08 | **Veritabanı kaybı ve kurtarma.** Eski DB sunucusu (`212.87.221.91`) kapandı; erişim ve yedek yok. Geliştirici makinesindeki yerel `SarfiyumDB` (son migration `20251219002454`) `COPY_ONLY` ile `C:\Users\Public\SarfiyumYedek\SarfiyumDB.bak`'a yedeklendi. **Yerelde Docker'da doğrulandı:** `restore-db.sh` adımlarıyla geri yüklendi, app açılışta eksik **7 migration**'ı hatasız uyguladı, 66 katalog sembolü eklendi, 54 ürünün tamamının `SourceKey`'i katalogda (= free Datshop yayınında) mevcut, kullanıcılar `fatihcil`, `denemeholding`, `yvzsylu`. Kayıp: Altın Köşe tenant'ı, mobil müşteri hesapları, Aralık 2025 sonrası tüm değişiklikler. **Ders:** artık `backup-db.sh` her gece yedek alıyor; yedeklerin sunucu DIŞINA da kopyalanması gerekiyor (§5.1). |
 | 2026-12-08 | **Repo sağlığı (`chore/repo-health`).** **Tarama:** build 0 hata / 68 uyarı (çoğu nullable ve migration adlarından gelen CS8981). `--vulnerable` → G12. `--outdated` → yalnızca major sürümler (.NET 11, SocketIOClient 4, MailKit 5); Dependabot'ta major'lar filtrelendi. **G1, G2, G4 kod tarafı çözüldü:** `appsettings.json`'da sır kalmadı; eksik sırda uygulama anlaşılır hatayla açılmıyor; seed'deki düz metin admin şifresi kaldırıldı, gerçek şifre `SeedAdmin__Password`'dan geliyor (`AdminPasswordBootstrapper`). `setup-server.sh` ve compose `SEED_ADMIN_PASSWORD`'ı taşıyor. Lokal geliştirme user-secrets'a geçti (§6). **Yeni bulgu G11** (her migration admin şifresini sıfırlıyordu) aynı değişiklikle kapandı. **CI** (`ci.yml`, yalnızca PR ve feature branch) ve **Dependabot** eklendi (§5.5). Migration üretilmedi, git geçmişi yeniden yazılmadı. Rotasyon bekleyen sırlar §7'de. |
 
+| 2026-12-08 | **PostgreSQL + paylaşımlı ARM sunucu (`feat/postgres-arm-deploy`, `chore/repo-health` üzerine).** Yeni sunucunun ARM64 olduğu ve başka sitelerle paylaşıldığı (host nginx 1.24 + certbot) ortaya çıktı; SQL Server çalışamayacağı için DB **PostgreSQL**'e taşındı (§5.6): Npgsql, tek `InitialPostgres` migration'ı, legacy timestamp davranışı, `Viewer` rolü seed'e, **M18 kapandı** (deterministik katalog seed'i). Deploy paylaşımlı sunucuya uyarlandı (§5.1): nginx container'ı kaldırıldı, app yalnızca `127.0.0.1:5080`, host nginx'e `sarfiyum-*` dosyaları root'a ait `sarfiyum-nginx-apply` ile (`nginx -t` başarısızsa geri alır), certbot webroot, `pg_dump`/`pg_restore` yedekleri. nginx 1.24 için `listen ... http2`. Veri taşındı (V1: tüm ürünler gizliydi → düzeltildi; V2: Çil Çil aboneliği bitmiş → karar bekliyor). Lokal (Development + Production modu, gerçek Datshop) ve nginx 1.24 container'ında doğrulandı. **Sunucuda:** `setup-server.sh` çalıştı, runner kayıtlı, veri yüklendi, diğer siteler etkilenmedi. **Bekleyen:** ilk deploy, DNS (alan adı yenilemesi), sertifika, master'a merge. |
 ---
 
 ## 13. TEST PLANI (lokal)
@@ -845,10 +912,8 @@ Bunun yerine `MockGoldPriceHostedService` çalışır ve **canlıyı taklit eder
 ### 13.1 Kurulum (bir kez)
 
 ```bash
-# 1) Lokal DB olustur - ORTAM DEGISKENI SART, yoksa EF canliya baglanir!
-cd c:\Users\yvzsy\source\repos\SarfiyumAPI
-set ASPNETCORE_ENVIRONMENT=Development
-dotnet ef database update -p SarfiyumAPI.Data -s SarfiyumAPI
+# 1) Lokal Postgres (bir kez, §6). Sema `dotnet run` ile acilista kurulur.
+docker start sarfiyum-pg-dev
 
 # 2) API'yi baslat  -> https://localhost:7140  (Swagger: /swagger)
 dotnet run --project SarfiyumAPI
@@ -858,14 +923,14 @@ cd c:\Users\yvzsy\OneDrive\Desktop\SarfiyumUI
 npm start
 ```
 
-`appsettings.Development.json` connection string'i **lokal SQLEXPRESS**'e (`SarfiyumDB_Local`)
-çevirir; canlı veritabanına dokunulmaz.
+`appsettings.Development.json` connection string'i **lokal Postgres container'ına** (`localhost:5433`,
+`sarfiyum_local`) bakar; canlı veritabanına dokunulmaz.
 
 **Otomatik oluşan test verisi** (`DevDataSeeder`, idempotent):
 
 | Kullanıcı | Rol | Not |
 |---|---|---|
-| `yvzsylu` | Admin | Mevcut seed (şifresi `AppDbContext`'te) |
+| `yvzsylu` | Admin | Mevcut seed. Şifre lokalde ayarlanmaz; gerekirse `SeedAdmin:Password` user-secret'ı verin |
 | `kuyumcu` | User | Test Kuyumculuk firması |
 | `musteri1` | Viewer | Özel fiyatı **yok** — standart grup testi |
 | `musteri2` | Viewer | Özel fiyat testleri bunun üzerinde |
@@ -1037,6 +1102,9 @@ Ayrıntılı log için `Logging:LogLevel:Default` → `"Debug"`.
 | `sarfiyum_mobile` (`cilent/altinkose`) | `9720f53` | `ae21beb` |
 
 ### 14.2 ⚠️ MIGRATION ÖNCE UYGULANMALI
+
+> **2026-12-08: Bu bölüm ESKİ sunucu içindir ve artık geçerli değildir.** Yeni sunucuda veritabanı PostgreSQL'dir,
+> migration'lar açılışta otomatik uygulanır ve `publicfeedsettings` dahil tüm şema `InitialPostgres` içindedir (§5.6).
 
 `Tenant` entity'sine `IsPublicFeedEnabled` ve `PublicSlug` eklendi. EF, `Tenant` okuyan
 **her sorguda** bu kolonları da SELECT eder — örneğin `AuthService.LoginAsync` içindeki
